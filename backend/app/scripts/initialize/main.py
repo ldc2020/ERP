@@ -11,6 +11,7 @@ from app.models import system
 from app.models.base import Model
 from app.models.company import CompanyProfile
 from app.modules.chat.models import ChatConversation, ChatMessage
+from app.modules.workplace.models import PersonalTask
 
 
 class InitializeData:
@@ -40,6 +41,7 @@ class InitializeData:
                     connection,
                     tables=[model.__table__ for model in self.SEED_MODELS] + [
                         CompanyProfile.__table__, ChatConversation.__table__, ChatMessage.__table__,
+                        PersonalTask.__table__,
                     ],
                 )
 

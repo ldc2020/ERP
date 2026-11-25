@@ -10,7 +10,7 @@ test('loading another account replaces the previous account dynamic routes', asy
     dispatch: async () => { store.state.user.hasGetRoute = true },
   }
   const source = fs.readFileSync(new URL('../src/router/index.js', import.meta.url), 'utf8')
-    .replace(/^import .*\n/gm, '').replace('export default router', '')
+    .replace(/^import .*\r?\n/gm, '').replace('export default router', '')
   new Function('createRouter', 'createWebHistory', 'BasicLayout', 'Login', 'storage', 'store', 'generator', 'listToTree', source)(
     () => ({ beforeEach: hook => { guard = hook }, addRoute: route => { registered = route.children.map(child => child.name) } }),
     () => ({}), {}, {}, { get: () => 'signed-in' }, store, routes => routes, routes => routes,

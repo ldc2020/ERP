@@ -5,9 +5,9 @@ import axios, { AxiosError } from 'axios'
 import storage from '../src/auth/storage.js'
 
 const requestSource = fs.readFileSync(new URL('../src/utils/axios.js', import.meta.url), 'utf8')
-  .replace(/^import .*\n/gm, '').replace('export default request', 'return request')
+  .replace(/^import .*\r?\n/gm, '').replace('export default request', 'return request')
 const tokenSource = fs.readFileSync(new URL('../src/utils/util.js', import.meta.url), 'utf8')
-  .replace(/^import .*\n/gm, '').replaceAll('export function ', 'function ')
+  .replace(/^import .*\r?\n/gm, '').replaceAll('export function ', 'function ')
 const saveToken = new Function('storage', `${tokenSource}\nreturn save_token`)(storage)
 const flush = () => new Promise(resolve => setImmediate(resolve))
 
