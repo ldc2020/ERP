@@ -104,7 +104,7 @@ class RoleModel(CustomMixin, Model):
 
 class UserModel(CustomMixin, Model):
     __tablename__ = "system_user"
-    __table_args__ = ({'comment': '用户表'})
+    __table_args__ = {"comment": "用户表", "quote": True}
 
     username = Column(String(150), nullable=False, comment="用户名")
     password = Column(String(128), nullable=False, comment="密码")
