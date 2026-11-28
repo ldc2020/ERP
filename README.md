@@ -4,6 +4,12 @@
 [fastapi-vue-admin 86d2479](https://github.com/SenQi-666/fastapi-vue-admin/tree/86d247981b43ef89c139c2e913a0e6f6f678e212)，
 保留 [MIT 许可和版权声明](LICENSE)。
 
+## 工作台任务分配
+
+在「员工服务台 → 任务分配」选择「分配任务」，按姓名或账号搜索负责人，可填写截止日期。
+负责人在「分配给我」更新任务状态，发起人在「我发出的」刷新查看进度。
+任务仅对这两人可见。升级运行后端初始化流程时自动创建任务分配表，个人待办继续独立保存。
+
 ## 运行依赖
 
 Docker Engine 与 Docker Compose v2。应用镜像使用 Python 3.12、Node.js 22 和 Nginx，

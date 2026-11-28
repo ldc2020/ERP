@@ -4,6 +4,7 @@
       <h1>员工服务台</h1>
       <p>{{ timeFix() }}，{{ user.name || user.username }}<span v-if="user.dept_name"> · {{ user.dept_name }}</span></p>
     </header>
+    <AssignmentBoard />
     <div class="workspace-grid">
       <PersonalTasks />
       <aside>
@@ -19,6 +20,7 @@ import { computed } from 'vue'
 import store from '@/store'
 import { timeFix } from '@/utils/util'
 import PersonalTasks from '@/modules/workplace/PersonalTasks.vue'
+import AssignmentBoard from '@/modules/workplace/AssignmentBoard.vue'
 import ServiceCatalog from '@/modules/workplace/ServiceCatalog.vue'
 import CompanyContact from '@/modules/workplace/CompanyContact.vue'
 
