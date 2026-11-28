@@ -29,6 +29,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import request from '@/utils/axios'
+import { createUuid } from '@/utils/uuid'
 
 const base = '/api/workplace/tasks'
 const tasks = ref([])
@@ -62,12 +63,7 @@ function create() {
   if (!title) return
   return run(async () => {
     if (pendingCreate?.title !== title) {
-      // getRandomValues is also available on intranet HTTP deployments.
-      const bytes = crypto.getRandomValues(new Uint8Array(16))
-      bytes[6] = (bytes[6] & 15) | 64
-      bytes[8] = (bytes[8] & 63) | 128
-      const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-      pendingCreate = { id: hex, title }
+      pendingCreate = { id: createUuid(), title }
     }
     const { data } = await request.put(base + '/' + pendingCreate.id, { title }, { silent: true })
     tasks.value = [data.data, ...tasks.value.filter(task => task.id !== data.data.id)]

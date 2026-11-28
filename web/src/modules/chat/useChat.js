@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, toValue } from 'vue'
+import { createUuid } from '../../utils/uuid.js'
 
 const errorMessage = error => error?.response?.data?.message || error?.data?.message || error?.message || '请求失败，请重试'
 const isSaved = item => Number.isInteger(item.id)
@@ -207,7 +208,7 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
       actionError.value = '该员工已停用，暂时无法发送消息'
       return
     }
-    const clientId = crypto.randomUUID()
+    const clientId = createUuid()
     await deliver(roomId, {
       id: `pending:${clientId}`, sender_id: toValue(currentUser).id, content,
       created_at: new Date().toISOString(), client_id: clientId,

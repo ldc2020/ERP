@@ -19,7 +19,8 @@ const apiFor = (overrides = {}) => ({
   ...overrides,
 })
 
-test('failed sending retries with the same client ID and replaces the pending message', async () => {
+test('HTTP sending generates a valid client ID and retries with the same ID', async t => {
+  t.mock.method(crypto, 'randomUUID', () => { throw new Error('Unavailable on HTTP') })
   const requests = []
   const chat = useChat({ currentUser: alice, api: apiFor({
     sendMessage: async (id, body) => {
@@ -33,6 +34,7 @@ test('failed sending retries with the same client ID and replaces the pending me
   assert.equal(chat.messages.value.length, 1)
   assert.equal(chat.messages.value[0].status, 'failed')
   const clientId = chat.messages.value[0].client_id
+  assert.match(clientId, /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/)
   await chat.retryMessage(clientId)
   assert.equal(requests[0].client_id, requests[1].client_id)
   assert.equal(requests[1].content, 'Hello Bob')

@@ -4,6 +4,8 @@
 [fastapi-vue-admin 86d2479](https://github.com/SenQi-666/fastapi-vue-admin/tree/86d247981b43ef89c139c2e913a0e6f6f678e212)，
 保留 [MIT 许可和版权声明](LICENSE)。
 
+员工聊天支持在 HTTP 部署中添加联系人并发送文字消息，失败重试复用原消息编号。
+
 ## 工作台任务分配
 
 员工首次登录时，前端按角色授权加载目录和页面；按钮权限与重复的菜单授权均不参与路由注册。
