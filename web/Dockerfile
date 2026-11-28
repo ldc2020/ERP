@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 RUN npm run build
+RUN chmod -R a+rX /app/dist
 
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf

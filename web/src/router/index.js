@@ -52,7 +52,7 @@ router.beforeEach(to => {
   const token = storage.get('Access-Token')
 
   if (!token && to.name !== 'Login') {
-    return { name: 'Login' }
+    return { name: 'Login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }
   } else if (token && to.name === 'Login') {
     return '/'
   } else if (token && !store.state.user.hasGetRoute) {

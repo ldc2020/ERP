@@ -26,6 +26,18 @@ test('loading another account replaces the previous account dynamic routes', asy
   assert.equal(registered.filter(name => name === 'EmployeeChat').length, 1)
 })
 
+test('signed-out workplace navigation preserves the destination for login', () => {
+  let guard
+  const source = fs.readFileSync(new URL('../src/router/index.js', import.meta.url), 'utf8')
+    .replace(/^import .*\r?\n/gm, '').replace('export default router', '')
+  new Function('createRouter', 'createWebHistory', 'BasicLayout', 'Login', 'storage', source)(
+    () => ({ beforeEach: hook => { guard = hook } }), () => ({}), {}, {}, { get: () => null },
+  )
+  assert.deepEqual(guard({ fullPath: '/dashboard/workplace' }), {
+    name: 'Login', query: { redirect: '/dashboard/workplace' },
+  })
+})
+
 test('role actions and overlapping grants do not become additional page routes', () => {
   const source = fs.readFileSync(new URL('../src/store/modules/user.js', import.meta.url), 'utf8')
     .replace(/^import .*\r?\n/gm, '').replace('export default user', 'return user')

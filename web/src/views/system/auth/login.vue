@@ -94,13 +94,14 @@
 <script lang="ts" setup>
 import type { CSSProperties } from "vue";
 import { ref, reactive, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { UserOutlined, LockOutlined, GithubOutlined } from '@ant-design/icons-vue';
 import { login, getCaptcha, getLoginConfig } from "@/api/auth"
 import type { loginFormType, captchaStateType } from './types';
 import { save_token } from "@/utils/util"
 
 const router = useRouter()
+const route = useRoute()
 const loginFlag = ref(false);
 const configReady = ref(false);
 const configError = ref("");
@@ -139,7 +140,8 @@ const onFinish = async (values: loginFormType) => {
     const { data: result } = await login({ ...values, captcha_key: captchaState.key });
     save_token(result.data.access_token, result.data.refresh_token, result.data.expires_in, { newSession: true });
     try {
-      await router.replace('/');
+      const destination = route.query.redirect;
+      await router.replace(typeof destination === 'string' && /^\/(?![\/\\])/.test(destination) ? destination : '/');
     } catch {
       configError.value = "登录成功，但页面加载失败，请重新登录。";
     }
