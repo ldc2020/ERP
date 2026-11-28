@@ -8,7 +8,10 @@ const user = {
   },
   mutations: {
     setRoute(state, routers) {
-      state.routeList = routers
+      const pages = routers.filter(menu => [1, 2].includes(menu.type) && menu.route_path)
+      state.routeList = [...new Map(pages.map(menu => [menu.id, menu])).values()]
+    },
+    routesRegistered(state) {
       state.hasGetRoute = true
     },
     setAvatar(state, avatar) {

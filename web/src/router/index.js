@@ -54,13 +54,14 @@ router.beforeEach(to => {
   if (!token && to.name !== 'Login') {
     return { name: 'Login' }
   } else if (token && to.name === 'Login') {
-    return { name: 'Index' }
+    return '/'
   } else if (token && !store.state.user.hasGetRoute) {
     return store.dispatch('getUserInfo').then(() => {
       const routersTree = listToTree(store.state.user.routeList);
       const routerMap = generator(routersTree)
       rootRouter.children = [ ...staticChildren, ...routerMap ];
       router.addRoute(rootRouter)
+      store.commit('routesRegistered')
       return to.fullPath
     })
   }

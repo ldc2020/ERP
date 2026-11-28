@@ -132,25 +132,24 @@ const captchaState = reactive<captchaStateType>({
   img_base: ""
 });
 
-const onFinish = (values: loginFormType) => {
-  if (!configReady.value) return;
+const onFinish = async (values: loginFormType) => {
+  if (!configReady.value || loginFlag.value) return;
   loginFlag.value = true;
-
-  login({ ...values, captcha_key: captchaState.key }).then(response => {
-    let result = response.data;
-    if (result.code === 200) {
-      save_token(result.data.access_token, result.data.refresh_token, result.data.expires_in, { newSession: true })
-      loginFlag.value = false;
-      router.push('/');
-    } else {
-      loginFlag.value = false;
+  try {
+    const { data: result } = await login({ ...values, captcha_key: captchaState.key });
+    save_token(result.data.access_token, result.data.refresh_token, result.data.expires_in, { newSession: true });
+    try {
+      await router.replace('/');
+    } catch {
+      configError.value = "登录成功，但页面加载失败，请重新登录。";
     }
-  }).catch(error => {
+  } catch (error) {
     if ((error.response?.data ?? error.data)?.code === 410) {
-      loadLoginConfig();
+      await loadLoginConfig();
     }
+  } finally {
     loginFlag.value = false;
-  })
+  }
 };
 
 const requestCaptcha = async () => {

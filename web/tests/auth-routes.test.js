@@ -7,7 +7,8 @@ test('loading another account replaces the previous account dynamic routes', asy
   let registered
   const store = {
     state: { user: { hasGetRoute: false, routeList: [{ name: 'AdminOnly', path: '/admin-only' }] } },
-    dispatch: async () => { store.state.user.hasGetRoute = true },
+    dispatch: async () => {},
+    commit: () => { store.state.user.hasGetRoute = true },
   }
   const source = fs.readFileSync(new URL('../src/router/index.js', import.meta.url), 'utf8')
     .replace(/^import .*\r?\n/gm, '').replace('export default router', '')
@@ -23,4 +24,17 @@ test('loading another account replaces the previous account dynamic routes', asy
   assert.equal(registered.includes('AdminOnly'), false)
   assert.equal(registered.includes('EmployeeOnly'), true)
   assert.equal(registered.filter(name => name === 'EmployeeChat').length, 1)
+})
+
+test('role actions and overlapping grants do not become additional page routes', () => {
+  const source = fs.readFileSync(new URL('../src/store/modules/user.js', import.meta.url), 'utf8')
+    .replace(/^import .*\r?\n/gm, '').replace('export default user', 'return user')
+  const user = new Function(source)()
+  const page = { id: 2, type: 2, route_path: '/dashboard/workplace' }
+  const folder = { id: 1, type: 1, route_path: '/dashboard' }
+  user.mutations.setRoute(user.state, [folder, page, { id: 3, type: 3, route_path: null }, page])
+  assert.deepEqual(user.state.routeList, [folder, page])
+  assert.equal(user.state.hasGetRoute, false)
+  user.mutations.routesRegistered(user.state)
+  assert.equal(user.state.hasGetRoute, true)
 })
