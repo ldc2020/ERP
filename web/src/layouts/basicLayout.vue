@@ -166,6 +166,10 @@ const menuGenerator = (routers) => {
   .page-content { padding: 0 12px env(safe-area-inset-bottom); }
   .left-header .logo-btn { width: auto; }
   .left-header .logo-btn h1 { font-size: 16px; }
+  .header .right-header { min-width: 0; margin-right: 8px; }
+  .right-header .ant-dropdown-link { display: flex; align-items: center; min-width: 0; }
+  .right-header .ant-avatar { flex-shrink: 0; }
+  .right-header .ant-dropdown-link > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 .left-header {
   display: flex;

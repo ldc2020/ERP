@@ -145,7 +145,7 @@ onMounted(load)
 
 <style scoped>
 .assignment-board { margin-bottom: 16px; }
-.toolbar { display: flex; justify-content: space-between; margin-bottom: 16px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; margin-bottom: 16px; }
 .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 section { padding: 12px; border-radius: 8px; background: #f4f6f8; }
 h3 { font-size: 15px; margin: 0 0 10px; }

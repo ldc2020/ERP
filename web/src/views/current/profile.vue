@@ -2,7 +2,7 @@
   <div>
     <page-header />
     <a-card :bordered="false" :bodyStyle="{ padding: '10px 0 0 0' }">
-      <div style="display: flex;">
+      <div class="settings-layout">
         <div class="settings-left">
           <a-menu v-model:selectedKeys="selectedKeys" @click="menuClick">
             <a-menu-item key="1">基本设置</a-menu-item>
@@ -210,6 +210,7 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.settings-layout { display: flex; }
 .settings-left {
   width: 250px;
   border-right: 1px solid rgba(5, 5, 5, 0.06);
@@ -240,4 +241,11 @@ export default {
   }
 }
 
+@media (max-width: 1000px) {
+  .settings-layout, .settings-right .settings-info { flex-direction: column; }
+  .settings-left, .settings-right .settings-info .info-form { width: 100%; }
+  .settings-right { min-width: 0; padding: 16px; }
+  .settings-right .settings-info .info-avatar { padding: 12px 0; align-self: flex-start; }
+  .settings-right :deep(.ant-form-item) { max-width: 100%; }
+}
 </style>

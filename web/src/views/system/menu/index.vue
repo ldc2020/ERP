@@ -592,8 +592,7 @@ const iconClearClickHandle = () => {
   margin-block-end: 16px;
 }
 .icon-wrapper {
-  min-width: 420px;
-  max-width: 420px;
+  width: min(420px, calc(100vw - 52px));
   min-height: 270px;
   max-height: 270px;
 }

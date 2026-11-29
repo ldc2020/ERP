@@ -11,8 +11,8 @@
       <a-button type="primary" @click="handleDrawerSave" :loading="drawerSaving">保存</a-button>
     </template>
 
-    <div style="display: flex;">
-      <div style="min-width: 300px;">
+    <div class="permission-layout">
+      <div class="permission-scope">
         <div style="display: flex; gap: 10px; ">
           <div style="width: 10px; background-color: #1677ff;"></div>
           <div>
@@ -88,6 +88,16 @@
     </template>
   </a-drawer>
 </template>
+
+<style scoped>
+.permission-layout { display: flex; }
+.permission-scope { min-width: 300px; }
+@media (max-width: 760px) {
+  .permission-layout { flex-direction: column; gap: 24px; }
+  .permission-scope { min-width: 0; }
+  .permission-layout > .ant-divider { display: none; }
+}
+</style>
 
 <script lang="ts" setup>
 import { ref, computed } from 'vue';

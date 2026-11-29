@@ -2,7 +2,7 @@
   <div>
     <page-header />
     <a-row :gutter="24">
-      <a-col :span="14">
+      <a-col :xs="24" :md="14">
         <div class="tree-wrapper">
           <a-spin :spinning="treeLoading">
             <a-card title="部门列表" :bordered="true" :headStyle="{ borderBottom: 'none', padding: '20px 24px' }"
@@ -56,7 +56,7 @@
         </div>
       </a-col>
 
-      <a-col v-if="showEditForm" :span="10">
+      <a-col v-if="showEditForm" :xs="24" :md="10">
         <div class="item-form">
           <a-spin :spinning="editFormLoading">
             <a-card title="编辑" :bordered="true" :headStyle="{ borderBottom: 'none', padding: '20px 24px' }"
