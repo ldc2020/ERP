@@ -304,10 +304,6 @@ const columns: TableColumnsType = [
     dataIndex: 'icon',
   },
   {
-    title: '显示排序',
-    dataIndex: 'order',
-  },
-  {
     title: '菜单类型',
     dataIndex: 'type',
   },

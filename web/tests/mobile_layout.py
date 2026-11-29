@@ -17,6 +17,8 @@ def check_width(page: Page, width: int) -> None:
 def run() -> None:
     menus = json.loads((ROOT / "backend/app/scripts/initialize/data/system_menu.json").read_text("utf-8"))
     responses = {
+        "system/role/list": [{"id": 1, "name": "测试角色", "available": True, "order": 1}],
+        "system/position/list": [{"id": 1, "name": "测试岗位", "available": True, "order": 1}],
         "system/user/list": [{"id": 4, "name": "列表测试", "username": "sample", "dept_name": "开发部",
                               "available": True, "email": "sample@example.test"}],
         "system/auth/config": {"captcha_enabled": False},
@@ -48,11 +50,19 @@ def run() -> None:
             check_width(page, width)
             for path, label in (
                 ("/profile", "基本设置"), ("/chat", "添加联系人"), ("/system/user", "用户管理"),
-                ("/system/role", "角色管理"), ("/system/dept", "部门管理"), ("/system/menu", "菜单管理"),
+                ("/system/role", "角色管理"), ("/system/position", "岗位管理"),
+                ("/system/dept", "部门管理"), ("/system/menu", "菜单管理"),
             ):
                 page.goto(BASE + path)
                 page.get_by_text(label, exact=True).last.wait_for()
                 check_width(page, width)
+                if path in ("/system/role", "/system/position"):
+                    row = page.locator("tr.ant-table-row").first
+                    row.locator(".record-title").wait_for()
+                    assert row.locator("[data-label]").evaluate_all(
+                        "cells => cells.every(el => getComputedStyle(el).textAlign === 'left')"
+                    )
+                    assert row.locator('[data-label="排序"]').count() == 0
                 if path == "/system/user":
                     row = page.locator("tr.ant-table-row").filter(has_text="列表测试")
                     row.locator(".record-title").wait_for()

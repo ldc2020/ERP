@@ -26,7 +26,7 @@ const displayColumns = computed(() => {
   if (!narrow.value) return props.columns
   return props.columns.filter(col => col.dataIndex !== 'index'
     && (!props.mobileFields || props.mobileFields.includes(col.dataIndex))).map(col => ({
-    ...col, width: undefined, fixed: undefined, ellipsis: false,
+    ...col, align: 'left', width: undefined, fixed: undefined, ellipsis: false,
     customCell: () => ({
       'data-label': col.title,
       class: {

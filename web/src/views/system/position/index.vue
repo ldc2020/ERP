@@ -187,11 +187,6 @@ const columns: TableColumnsType = [
     align: 'center'
   },
   {
-    title: '排序',
-    dataIndex: 'order',
-    align: 'center'
-  },
-  {
     title: '状态',
     dataIndex: 'available',
     align: 'center'
