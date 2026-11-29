@@ -181,6 +181,10 @@ onMounted(loadLoginConfig);
 </script>
 
 <style lang="scss" scoped>
+@media (max-width: 760px) {
+  .container .ant-layout-content { height: auto !important; min-height: 75dvh !important; }
+  .login-main { max-width: calc(100% - 32px); }
+}
 .ant-btn-link {
   color: rgba(0, 0, 0, 0.65);
   margin-inline-end: 8px;

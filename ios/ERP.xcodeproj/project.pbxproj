@@ -1,0 +1,149 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+
+	};
+	objectVersion = 77;
+	objects = {
+		AAAAAAAAAAAAAAAAAAAAAAA1 = {
+			isa = PBXProject;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA8;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = zh_CN;
+			knownRegions = (zh_CN, Base, en);
+			mainGroup = AAAAAAAAAAAAAAAAAAAAAAA2;
+			productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA3;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AAAAAAAAAAAAAAAAAAAAAAA4);
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA2 = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAAA6, AAAAAAAAAAAAAAAAAAAAAAA7, AAAAAAAAAAAAAAAAAAAAAAA3);
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA6 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ERP;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA7 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = "Config/Info.plist";
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA3 = {
+			isa = PBXGroup;
+			name = Products;
+			children = (AAAAAAAAAAAAAAAAAAAAAAA5);
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA5 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			path = ERP.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA4 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA9;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAAAAE, AAAAAAAAAAAAAAAAAAAAAA10, AAAAAAAAAAAAAAAAAAAAAAAF);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAAA6);
+			name = ERP;
+			productName = ERP;
+			productReference = AAAAAAAAAAAAAAAAAAAAAAA5;
+			productType = "com.apple.product-type.application";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAE = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA10 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAF = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA8 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAAAA, AAAAAAAAAAAAAAAAAAAAAAAB);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAA = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAB = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SWIFT_VERSION = 5.0;
+				CLANG_ENABLE_MODULES = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			};
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA9 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAAAC, AAAAAAAAAAAAAAAAAAAAAAAD);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAC = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = ERP;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.erp.workplace;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				INFOPLIST_FILE = "Config/Info.plist";
+				CODE_SIGN_STYLE = Automatic;
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				SUPPORTS_MACCATALYST = NO;
+			};
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAD = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = ERP;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.erp.workplace;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				INFOPLIST_FILE = "Config/Info.plist";
+				CODE_SIGN_STYLE = Automatic;
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				SUPPORTS_MACCATALYST = NO;
+			};
+		};
+	};
+	rootObject = AAAAAAAAAAAAAAAAAAAAAAA1;
+}

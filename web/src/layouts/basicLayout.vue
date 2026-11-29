@@ -2,6 +2,10 @@
   <a-layout>
     <a-layout-header class="header" style="display: flex">
       <div class="left-header">
+        <a-button class="mobile-menu" aria-label="导航菜单" aria-controls="erp-nav"
+          :aria-expanded="mobileMenuOpen" @click="mobileMenuOpen = !mobileMenuOpen">
+          <icons.MenuOutlined />
+        </a-button>
         <a-button type="link" class="logo-btn">
           <a-image src="/logo.png" :preview="false" :width="28" :height="28" />
           <h1 style="margin-left: 10px;">fastapi-vue-admin</h1>
@@ -25,11 +29,11 @@
       </div>
     </a-layout-header>
     <a-layout>
-      <a-layout-sider width="200" :v-model="menuState.collapsed">
-        <a-menu :open-keys="menuState.openKeys" v-model:selectedKeys="menuState.selectedKeys" mode="inline" theme="light"
+      <a-layout-sider id="erp-nav" width="200" :class="{ 'mobile-open': mobileMenuOpen }">
+        <a-menu v-model:openKeys="menuState.openKeys" v-model:selectedKeys="menuState.selectedKeys" mode="inline" theme="light"
           :style="{ height: '100%', borderRight: 0 }" :items="menuState.menus" @click="handleClick"></a-menu>
       </a-layout-sider>
-      <a-layout style="padding: 0 24px 0 24px">
+      <a-layout class="page-content">
         <a-layout-content :style="{ minHeight: 'calc(100vh - 64px)' }">
           <router-view v-slot="{ Component, route }">
             <keep-alive v-if="route.meta.keepAlive">
@@ -44,7 +48,7 @@
 </template>
 
 <script lang="ts" setup>
-import { reactive, watch, onMounted } from "vue";
+import { ref, reactive, watch, onMounted } from "vue";
 import type { MenuProps } from "ant-design-vue";
 import { useRouter, useRoute } from "vue-router";
 import storage from '@/auth/storage'
@@ -55,6 +59,7 @@ import { listToTree } from '@/utils/util'
 
 const router = useRouter();
 const route = useRoute();
+const mobileMenuOpen = ref(false);
 
 const menuState = reactive({
   collapsed: false,
@@ -88,6 +93,7 @@ const dropDownClick: MenuProps["onClick"] = ({ key }) => {
 };
 
 const handleClick: MenuProps['onClick'] = (menuInfo: any) => {
+  mobileMenuOpen.value = false;
   menuState.openKeys = [menuInfo.keyPath[0]]
   router.push(menuInfo.key)
 }
@@ -151,6 +157,16 @@ const menuGenerator = (routers) => {
 </script>
 
 <style lang="scss" scoped>
+.page-content { padding: 0 24px; min-width: 0; }
+.mobile-menu { display: none; }
+@media (max-width: 760px) {
+  .mobile-menu { display: inline-flex; align-items: center; }
+  #erp-nav { display: none; }
+  #erp-nav.mobile-open { display: block; position: absolute; z-index: 10; max-height: 65dvh; overflow-y: auto; box-shadow: 0 6px 16px #0002; }
+  .page-content { padding: 0 12px env(safe-area-inset-bottom); }
+  .left-header .logo-btn { width: auto; }
+  .left-header .logo-btn h1 { font-size: 16px; }
+}
 .left-header {
   display: flex;
   align-items: center;
