@@ -65,7 +65,7 @@
         </div>
 
         <div style="margin-top: 15px;">
-          <a-table :rowKey="record => record.id" :columns="menuColumns" :data-source="menuTreeData" :row-selection="menuRowSelection" :loading="tableLoading"
+          <RecordTable :rowKey="record => record.id" :columns="menuColumns" :data-source="menuTreeData" :row-selection="menuRowSelection" :loading="tableLoading"
             :scroll="{ x: 500, y: 'calc(100vh - 270px)' }" :pagination="false" :style="{ minHeight: '700px'  }">
             <template v-slot:bodyCell="{ column, record, index }">
               <template v-if="column.dataIndex === 'type'">
@@ -78,7 +78,7 @@
                 </span>
               </template>
             </template>
-          </a-table>
+          </RecordTable>
         </div>
       </div>
     </div>
@@ -100,6 +100,7 @@
 </style>
 
 <script lang="ts" setup>
+import RecordTable from '@/components/RecordTable.vue'
 import { ref, computed } from 'vue';
 import { getRolePermission, setPermission } from '@/api/role';
 import { getDeptOptions } from '@/api/dept';

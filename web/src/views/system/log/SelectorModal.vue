@@ -37,7 +37,7 @@
     <div class="table-wrapper">
       <a-card title="用户列表" :bordered="true" :headStyle="{ borderBottom: 'none', padding: '20px 24px' }"
       :bodyStyle="{ padding: '0 24px' }">
-        <a-table :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :loading="tableLoading"
+        <RecordTable :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :loading="tableLoading"
           :row-selection="rowSelection" @change="handleTableChange" :scroll="{ x: 500, y: 'calc(100vh - 500px)' }" :pagination="pagination">
           <template v-slot:bodyCell="{ column, record, index }">
             <template v-if="column.dataIndex === 'index'">
@@ -48,13 +48,14 @@
               </span>
             </template>
           </template>
-        </a-table>
+        </RecordTable>
       </a-card>
     </div>
   </a-modal>
 </template>
 
 <script lang="ts" setup>
+import RecordTable from '@/components/RecordTable.vue'
 import { ref, reactive, computed, unref } from 'vue';
 import type { TableColumnsType } from 'ant-design-vue';
 import { getUserList } from '@/api/user'

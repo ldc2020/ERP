@@ -34,7 +34,7 @@
     </div>
 
     <div>
-      <a-table :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :row-selection="rowSelection" :loading="tableLoading"
+      <RecordTable :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :row-selection="rowSelection" :loading="tableLoading"
         @change="handleTableChange" :scroll="{ x: 500, y: 330 }" :pagination="pagination" :style="{ minHeight: '330px' }">
         <template v-slot:bodyCell="{ column, record, index }">
           <template v-if="column.dataIndex === 'index'">
@@ -45,12 +45,13 @@
             </span>
           </template>
         </template>
-      </a-table>
+      </RecordTable>
     </div>
   </a-modal>
 </template>
 
 <script lang="ts" setup>
+import RecordTable from '@/components/RecordTable.vue'
 import { ref, reactive, computed, unref } from 'vue';
 import { Table } from 'ant-design-vue';
 import { getPositionOptions } from '@/api/position'

@@ -17,6 +17,8 @@ def check_width(page: Page, width: int) -> None:
 def run() -> None:
     menus = json.loads((ROOT / "backend/app/scripts/initialize/data/system_menu.json").read_text("utf-8"))
     responses = {
+        "system/user/list": [{"id": 4, "name": "列表测试", "username": "sample", "dept_name": "开发部",
+                              "available": True, "email": "sample@example.test"}],
         "system/auth/config": {"captcha_enabled": False},
         "system/auth/login": {"access_token": "fixture", "refresh_token": "fixture"},
         "system/user/current/info": {
@@ -51,6 +53,13 @@ def run() -> None:
                 page.goto(BASE + path)
                 page.get_by_text(label, exact=True).last.wait_for()
                 check_width(page, width)
+                if path == "/system/user":
+                    row = page.locator("tr.ant-table-row").filter(has_text="列表测试")
+                    row.locator(".record-title").wait_for()
+                    assert row.evaluate("el => getComputedStyle(el).flexDirection") == "column"
+                    row.get_by_role("checkbox").check()
+                    row.get_by_text("查看", exact=True).tap()
+                    page.get_by_role("dialog").get_by_text("sample@example.test").wait_for()
             page.close()
             print(f"{width}px OK")
         browser.close()

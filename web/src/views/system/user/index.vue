@@ -50,7 +50,7 @@
             </a-button>
           </a-dropdown>
         </template>
-        <a-table :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :row-selection="rowSelection" :loading="tableLoading"
+        <RecordTable :mobile-fields="['name', 'username', 'dept', 'available', 'operation']" :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :row-selection="rowSelection" :loading="tableLoading"
           @change="handleTableChange" :scroll="{ x: 500, y: 'calc(100vh - 500px)' }" :pagination="pagination" :style="{ minHeight: '500px' }">
           <template v-slot:bodyCell="{ column, record, index }">
             <template v-if="column.dataIndex === 'index'">
@@ -84,7 +84,7 @@
             </div>
             </template>
           </template>
-        </a-table>
+        </RecordTable>
       </a-card>
     </div>
 
@@ -246,6 +246,7 @@
 </template>
 
 <script lang="ts" setup>
+import RecordTable from '@/components/RecordTable.vue'
 import { ref, reactive, computed, unref, onMounted, h } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Table, message, Modal } from 'ant-design-vue';

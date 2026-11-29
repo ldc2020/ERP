@@ -17,7 +17,7 @@
             </a-button>
           </a-dropdown>
         </template>
-        <a-table :rowKey="record => record.id" :columns="columns" :data-source="menuTreeData" :row-selection="rowSelection" :loading="tableLoading"
+        <RecordTable :rowKey="record => record.id" :columns="columns" :data-source="menuTreeData" :row-selection="rowSelection" :loading="tableLoading"
           :scroll="{ x: 500, y: 'calc(100vh - 350px)' }" :pagination="false" :style="{ minHeight: '700px' }">
           <template v-slot:bodyCell="{ column, record, index }">
             <template v-if="column.dataIndex === 'type'">
@@ -39,7 +39,7 @@
               </div>
             </template>
           </template>
-        </a-table>
+        </RecordTable>
       </a-card>
     </div>
 
@@ -281,6 +281,7 @@
 </template>
 
 <script lang="ts" setup>
+import RecordTable from '@/components/RecordTable.vue'
 import { ref, reactive, computed, unref, h, onMounted, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { message, Modal } from 'ant-design-vue';

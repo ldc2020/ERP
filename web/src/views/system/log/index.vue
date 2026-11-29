@@ -38,7 +38,7 @@
     <div class="table-wrapper">
       <a-card title="日志列表" :bordered="false" :headStyle="{ borderBottom: 'none', padding: '20px 24px' }"
         :bodyStyle="{ padding: '0 24px', minHeight: 'calc(100vh - 400px)' }">
-        <a-table :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :loading="tableLoading"
+        <RecordTable title-field="request_path" :mobile-fields="['request_path', 'request_method', 'response_code', 'operation']" :rowKey="record => record.id" :columns="columns" :data-source="dataSource" :loading="tableLoading"
           @change="handleTableChange" :scroll="{ x: 500, y: 'calc(100vh - 500px)' }" :pagination="pagination" :style="{ minHeight: '500px' }">
           <template v-slot:bodyCell="{ column, record, index }">
             <template v-if="column.dataIndex === 'index'">
@@ -51,7 +51,7 @@
               <a v-on:click="modalHandle(index)">查看</a>
             </template>
           </template>
-        </a-table>
+        </RecordTable>
       </a-card>
     </div>
 
@@ -84,6 +84,7 @@
 </template>
 
 <script lang="ts" setup>
+import RecordTable from '@/components/RecordTable.vue'
 import { ref, reactive, onMounted } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import type { TableColumnsType } from 'ant-design-vue';
