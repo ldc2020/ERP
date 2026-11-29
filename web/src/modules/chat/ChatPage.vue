@@ -25,7 +25,7 @@
         <span v-if="selectedContact && !selectedContact.user.available" class="unavailable">该员工已停用，无法发送新消息</span>
       </div>
       <vue-advanced-chat
-        v-if="currentUser.id != null && currentUser.username"
+        v-if="chatWidgetReady && currentUser.id != null && currentUser.username"
         :current-user-id="String(currentUser.id)"
         :room-id="selectedId === null ? undefined : String(selectedId)"
         :rooms="JSON.stringify(rooms)"
@@ -56,6 +56,17 @@
         @add-room="searchOpen = true"
         @open-failed-message="onFailedMessage"
       />
+      <div v-else-if="useTextView" class="text-view">
+        <label v-if="contacts.length">联系人
+          <select :value="selectedId" @change="selectConversation($event.target.value)">
+            <option v-for="contact in contacts" :key="contact.id" :value="contact.id">{{ displayName(contact.user) }}</option>
+          </select>
+        </label>
+        <p v-for="item in messages" :key="item.id">
+          <strong>{{ item.sender_id === currentUser.id ? '我' : selectedContact && displayName(selectedContact.user) }}</strong>
+          {{ item.content }}
+        </p>
+      </div>
       <div v-if="selectedId !== null" class="composer">
         <div v-for="item in failedMessages" :key="item.client_id" class="failed-message" role="status">
           <span>发送失败：{{ item.content }}</span>
@@ -115,12 +126,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { register } from 'vue-advanced-chat'
 import store from '@/store'
 import { chatApi } from './api.js'
 import { useChat } from './useChat.js'
 
-register()
+const chatWidgetReady = ref(false)
+const useTextView = ref(false)
 
 const router = useRouter()
 const currentUser = computed(() => store.state.user.basicInfo)
@@ -246,6 +257,19 @@ function resetSearch() {
 
 let unmounted = false
 onMounted(async () => {
+  // Some WebKit runtimes omit Web Audio even when text messaging is supported.
+  if (window.AudioContext || window.webkitAudioContext) {
+    try {
+      const { register } = await import('vue-advanced-chat')
+      register()
+      chatWidgetReady.value = true
+    } catch {
+      useTextView.value = true
+    }
+  } else {
+    useTextView.value = true
+  }
+  if (unmounted) return
   await initialize()
   if (!unmounted) start()
 })
@@ -269,6 +293,7 @@ h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
 .unavailable { color: #b54708; }
 vue-advanced-chat { display: block; }
 .composer { padding: 14px 18px 12px; border-top: 1px solid #e8ebef; }
+.text-view { padding: 16px; max-height: 45dvh; overflow-y: auto; overflow-wrap: anywhere; }
 .composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; }
 .composer-actions > span { font-size: 12px; color: #667085; }
 .failed-message { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: #b42318; margin-bottom: 10px; }
