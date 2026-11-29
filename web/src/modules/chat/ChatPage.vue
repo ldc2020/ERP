@@ -135,7 +135,7 @@ const useTextView = ref(false)
 
 const router = useRouter()
 const currentUser = computed(() => store.state.user.basicInfo)
-const secondLoginUrl = router.resolve('/login').href
+const secondLoginUrl = router.resolve('/login?separate=1').href
 const {
   contacts, selectedId, selectedContact, messages, hasOlder, failedMessages,
   loadingContacts, loadingMessages, loadingOlder, syncError, actionError,

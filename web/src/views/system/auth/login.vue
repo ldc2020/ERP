@@ -47,7 +47,7 @@
 
                 <a-form-item>
                   <a-form-item name="remember" no-style>
-                    <a-checkbox v-model:checked="loginForm.remember">自动登录</a-checkbox>
+                    <a-checkbox v-model:checked="loginForm.remember" :disabled="separateLogin">记住此设备 180 天</a-checkbox>
                   </a-form-item>
                   <a class="login-form-forgot">忘记密码 ?</a>
                 </a-form-item>
@@ -99,8 +99,10 @@ import { UserOutlined, LockOutlined, GithubOutlined } from '@ant-design/icons-vu
 import { login, getCaptcha, getLoginConfig } from "@/api/auth"
 import type { loginFormType, captchaStateType } from './types';
 import { save_token } from "@/utils/util"
+import storage from "@/auth/storage"
 
 const router = useRouter()
+const separateLogin = Boolean(storage.get('Separate-Login'))
 const route = useRoute()
 const loginFlag = ref(false);
 const configReady = ref(false);
@@ -123,7 +125,7 @@ const loginForm = reactive<loginFormType>({
   password: "",
   captcha: "",
   captcha_key: "",
-  remember: true
+  remember: !separateLogin
 });
 
 
@@ -137,8 +139,11 @@ const onFinish = async (values: loginFormType) => {
   if (!configReady.value || loginFlag.value) return;
   loginFlag.value = true;
   try {
-    const { data: result } = await login({ ...values, captcha_key: captchaState.key });
+    const { data: result } = await login({ ...values, captcha_key: captchaState.key }, loginForm.remember && !separateLogin);
     save_token(result.data.access_token, result.data.refresh_token, result.data.expires_in, { newSession: true });
+    if (result.data.refresh_token.startsWith('device.')) {
+      storage.rememberDevice(result.data.refresh_token);
+    }
     try {
       const destination = route.query.redirect;
       await router.replace(typeof destination === 'string' && /^\/(?![\/\\])/.test(destination) ? destination : '/');

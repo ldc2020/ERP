@@ -52,6 +52,7 @@ import { ref, reactive, watch, onMounted } from "vue";
 import type { MenuProps } from "ant-design-vue";
 import { useRouter, useRoute } from "vue-router";
 import storage from '@/auth/storage'
+import { logoutDevice } from '@/api/auth'
 import store from '@/store'
 import * as icons from '@ant-design/icons-vue';
 import { h } from 'vue'
@@ -79,12 +80,14 @@ interface MenuItemType {
 
 const menus: MenuItemType[] = reactive([])
 
-const dropDownClick: MenuProps["onClick"] = ({ key }) => {
+const dropDownClick: MenuProps["onClick"] = async ({ key }) => {
   if (key == 1) {
     router.push('/profile')
   } else if (key == 3) {
     router.push('/company-profile')
   } else {
+    const marker = storage.get('Refresh-Token')
+    if (marker?.startsWith('device.')) await logoutDevice(marker)
     storage.endSession();
     store.dispatch('clearUserInfo').then(() => {
       router.push('/login');

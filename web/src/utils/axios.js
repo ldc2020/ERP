@@ -38,14 +38,15 @@ function refreshSession(sessionId) {
         throw sessionChangedError()
       }
       if (response.data.code !== 200) {
-        throw new Error(response.data.message || '登录已过期')
+        throw Object.assign(new Error(response.data.message || '登录已过期'), { response })
       }
       const tokens = response.data.data
       save_token(tokens.access_token, tokens.refresh_token, tokens.expires_in)
       return tokens.access_token
     }).catch(error => {
       if (storage.sessionId() !== sessionId) throw sessionChangedError()
-      if (storage.get('Refresh-Token') === refreshToken) clearSession(sessionId)
+      const code = error.response?.data?.code ?? error.response?.status
+      if ([401, 403, 404].includes(code) && storage.get('Refresh-Token') === refreshToken) clearSession(sessionId)
       throw error
     }).finally(() => {
       if (refreshState === state) refreshState = undefined

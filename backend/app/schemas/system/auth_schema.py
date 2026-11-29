@@ -22,6 +22,7 @@ class Auth(BaseModel):
 
 class JWTPayload(BaseModel):
     sub: str
+    sid: Optional[str] = None
     is_refresh: bool
     exp: Union[datetime, int]
 

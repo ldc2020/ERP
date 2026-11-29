@@ -10,6 +10,7 @@ from app.core.security import OAuth2Schema, decode_jwt_token
 from app.core.exceptions import CustomException
 from app.services.system import UserService
 from app.schemas.system import Auth
+from app.services.system import device_session
 
 
 async def session_getter() -> AsyncGenerator[AsyncSession, None]:
@@ -39,6 +40,10 @@ async def get_current_user(
 
     username = token_payload.sub
     user = await UserService.get_detail_by_username(username, auth)
+    if getattr(token_payload, "sid", None):
+        owner = await request.app.state.redis.get(device_session.PREFIX + token_payload.sid)
+        if owner != str(user.id):
+            raise device_session.expired()
     if not user.available:
         raise CustomException(
             msg="用户已被停用",

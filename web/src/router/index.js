@@ -49,7 +49,7 @@ const router = createRouter({
 });
 
 router.beforeEach(to => {
-  const token = storage.get('Access-Token')
+  const token = storage.get('Access-Token') || storage.get('Refresh-Token')?.startsWith('device.')
 
   if (!token && to.name !== 'Login') {
     return { name: 'Login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }

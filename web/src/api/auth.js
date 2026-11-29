@@ -1,14 +1,19 @@
 import request from '@/utils/axios'
 
-export function login (body) {
+export function login (body, rememberDevice = false) {
   return request({
     url: '/api/system/auth/login',
     method: 'post',
     headers: {
+      ...(rememberDevice && { 'X-ERP-Remember': '1' }),
       'Content-Type': 'application/x-www-form-urlencoded'
     },
     data: body
   })
+}
+
+export function logoutDevice(marker) {
+  return request.post('/api/system/auth/device/logout', { refresh_token: marker })
 }
 
 export function getNewToken (body) {
