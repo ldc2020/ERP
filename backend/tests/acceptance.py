@@ -39,6 +39,17 @@ def main():
     admin = login(os.environ.get("ADMIN_USERNAME", "admin"), os.environ["ADMIN_PASSWORD"])["access_token"]
     username = "erp-test-" + uuid4().hex[:10]
     password = uuid4().hex
+    menu_body = {"name": username, "type": 3, "parent_id": 2, "permission": "qa:sample"}
+    created = call("/menu/create", menu_body, admin)
+    menu_id = created["id"]
+    updated = call("/menu/update", {**menu_body, "id": menu_id, "available": True, "name": username + "-v2"}, admin)
+    assert updated["id"] == menu_id
+    assert call(f"/menu/detail?id={menu_id}", token=admin)["name"] == username + "-v2"
+    call("/menu/batch/disable", {"ids": [menu_id]}, admin)
+    assert not call(f"/menu/detail?id={menu_id}", token=admin)["available"]
+    call("/menu/batch/enable", {"ids": [menu_id]}, admin)
+    assert call(f"/menu/detail?id={menu_id}", token=admin)["available"]
+    call(f"/menu/delete?id={menu_id}", {}, admin)
     role = call("/role/create", {"name": "验收角色-" + username}, admin)
     employee = call("/user/create", {
         "username": username, "name": "验收员工", "dept_id": 1,

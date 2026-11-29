@@ -43,6 +43,7 @@ class MenuBatchSetAvailable(BaseModel):
 
 
 class MenuOut(TimestampOutSchema):
+    id: int
     name: str
     type: int
     icon: Optional[str] = ""
