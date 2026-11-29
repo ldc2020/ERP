@@ -26,7 +26,7 @@ async def redis_getter(request: Request) -> Redis:
 async def get_current_user(
         request: Request,
         token: str = Depends(OAuth2Schema),
-        session: AsyncSession = Depends(session_getter)
+        session: AsyncSession = Depends(session_getter, scope="function")
 ) -> Auth:
     token_payload = decode_jwt_token(token)
     if token_payload.is_refresh:

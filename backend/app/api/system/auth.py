@@ -28,7 +28,7 @@ async def get_login_config() -> JSONResponse:
 async def login_for_access_token(
         request: Request,
         login_form: CustomOAuth2PasswordRequestForm = Depends(),
-        session: AsyncSession = Depends(session_getter),
+        session: AsyncSession = Depends(session_getter, scope="function"),
         redis: Redis = Depends(redis_getter),
 ) -> Union[JSONResponse, Dict]:
     user = await LoginService.authenticate_user(login_form, session, redis)
@@ -55,7 +55,7 @@ async def login_for_access_token(
 async def get_new_token(
         request: Request,
         payload: RefreshTokenPayload,
-        session: AsyncSession = Depends(session_getter),
+        session: AsyncSession = Depends(session_getter, scope="function"),
 ) -> JSONResponse:
     if payload.refresh_token.startswith(device_session.PREFIX):
         new_token = await device_session.renew(
