@@ -1,0 +1,10 @@
+{
+  "id": "/",
+  "name": "ERP 工作台",
+  "short_name": "ERP 工作台",
+  "lang": "zh-CN",
+  "start_url": "/dashboard/workplace",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/logo.png", "type": "image/png", "sizes": "500x500" }]
+}
