@@ -14,9 +14,9 @@ def upgrade_to_groups(session: Session) -> None:
     for statement in (
         "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS kind VARCHAR(8) NOT NULL DEFAULT 'direct'",
         "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS name VARCHAR(50)",
-        "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS owner_id BIGINT REFERENCES system_user (id) ON DELETE SET NULL",
+        'ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS owner_id BIGINT REFERENCES "system_user" (id) ON DELETE SET NULL',
         "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS announcement TEXT",
-        "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS creator_id BIGINT REFERENCES system_user (id) ON DELETE SET NULL",
+        'ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS creator_id BIGINT REFERENCES "system_user" (id) ON DELETE SET NULL',
         "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS client_id UUID",
         "ALTER TABLE chat_conversation ADD COLUMN IF NOT EXISTS dissolved_at TIMESTAMP WITH TIME ZONE",
         "ALTER TABLE chat_conversation ALTER COLUMN user_low_id DROP NOT NULL",

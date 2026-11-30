@@ -176,8 +176,8 @@ V1_CHAT_DDL = """
 DROP TABLE chat_bot_call, chat_member, chat_message, chat_bot, chat_conversation CASCADE;
 CREATE TABLE chat_conversation (
     id BIGSERIAL PRIMARY KEY,
-    user_low_id BIGINT NOT NULL REFERENCES system_user (id) ON DELETE CASCADE,
-    user_high_id BIGINT NOT NULL REFERENCES system_user (id) ON DELETE CASCADE,
+    user_low_id BIGINT NOT NULL REFERENCES "system_user" (id) ON DELETE CASCADE,
+    user_high_id BIGINT NOT NULL REFERENCES "system_user" (id) ON DELETE CASCADE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     CONSTRAINT ck_chat_conversation_ordered_users CHECK (user_low_id < user_high_id),
     CONSTRAINT uq_chat_conversation_users UNIQUE (user_low_id, user_high_id)
@@ -185,7 +185,7 @@ CREATE TABLE chat_conversation (
 CREATE TABLE chat_message (
     id BIGSERIAL PRIMARY KEY,
     conversation_id BIGINT NOT NULL REFERENCES chat_conversation (id) ON DELETE CASCADE,
-    sender_id BIGINT NOT NULL REFERENCES system_user (id) ON DELETE CASCADE,
+    sender_id BIGINT NOT NULL REFERENCES "system_user" (id) ON DELETE CASCADE,
     client_id UUID NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
@@ -210,9 +210,9 @@ class ChatUpgradeTest(TestCase):
         columns = [row[0] for row in query(self.name, """SELECT column_name FROM information_schema.columns
             WHERE table_name = 'system_user' AND column_name NOT IN ('id', 'username', 'name')""")]
         copied = ", ".join(f'"{column}"' for column in columns)
-        query(self.name, f"""INSERT INTO system_user (username, name, {copied})
-                             SELECT 'bob', 'Bob', {copied} FROM system_user WHERE username = 'admin'""")
-        admin, bob = [row[0] for row in query(self.name, "SELECT id FROM system_user ORDER BY id")[:2]]
+        query(self.name, f"""INSERT INTO "system_user" (username, name, {copied})
+                             SELECT 'bob', 'Bob', {copied} FROM "system_user" WHERE username = 'admin'""")
+        admin, bob = [row[0] for row in query(self.name, 'SELECT id FROM "system_user" ORDER BY id')[:2]]
         query(self.name, "INSERT INTO chat_conversation (user_low_id, user_high_id) VALUES (%s, %s)", (admin, bob))
         for sender, content in ((admin, "你好"), (bob, "收到")):
             query(self.name, "INSERT INTO chat_message (conversation_id, sender_id, client_id, content) "

@@ -219,7 +219,7 @@ class IntakeFlowTest(TradeHarness):
             SELECT %s, id FROM system_menu WHERE permission IN
             ('intake:job:use', 'purchase:receipt:create', 'purchase:receipt:query', 'purchase:receipt:price')
             OR route_path IN ('/trade', '/purchase')""", (role,))
-        query(self.name, "INSERT INTO system_user_roles (user_id, role_id) SELECT id, %s FROM system_user WHERE username = 'dave'", (role,))
+        query(self.name, "INSERT INTO system_user_roles (user_id, role_id) SELECT id, %s FROM \"system_user\" WHERE username = 'dave'", (role,))
 
         job = await self.recognized_job(self.delivery(tag, supplier={"name": f"新供应商{tag}"}), user="dave")
         self.assertEqual(job["draft"]["partner"]["mode"], "new")
