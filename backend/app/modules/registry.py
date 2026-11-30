@@ -8,7 +8,7 @@ from importlib import import_module
 from typing import Iterable, Optional, Sequence
 
 from fastapi import APIRouter
-from sqlalchemy import select, text
+from sqlalchemy import inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -17,13 +17,15 @@ from app.models.module import SystemModule, SystemModuleMenu
 from app.models.system import MenuModel
 from app.modules.basedata.manifest import manifest as basedata
 from app.modules.chat.manifest import manifest as chat
+from app.modules.intake.manifest import manifest as intake
 from app.modules.inventory.manifest import manifest as inventory
 from app.modules.manifest import ModuleManifest
+from app.modules.menus import menu_id_of, split_ref
 from app.modules.purchase.manifest import manifest as purchase
 from app.modules.workplace.manifest import manifest as workplace
 
 
-MANIFESTS: tuple[ModuleManifest, ...] = (chat, workplace, basedata, inventory, purchase)
+MANIFESTS: tuple[ModuleManifest, ...] = (chat, workplace, basedata, inventory, purchase, intake)
 
 
 def _check_catalog(manifests: Sequence[ModuleManifest]) -> None:
@@ -110,8 +112,15 @@ def install_modules(session: Session, enabled: Sequence[ModuleManifest]) -> list
     enabled_set = {manifest.key for manifest in enabled}
 
     for manifest in enabled:
-        Model.metadata.create_all(connection, tables=module_tables([manifest]))
+        tables = module_tables([manifest])
         row = installed.get(manifest.key)
+        if row is None and tables and inspect(connection).has_table(tables[0].name):
+            # 模块清单出现之前就建好表的实例（如早期的聊天），按版本 1 登记后照常升级。
+            row = SystemModule(key=manifest.key, version=1, enabled=True)
+            session.add(row)
+            session.flush()
+        Model.metadata.create_all(connection, tables=tables)
+        pending = []
         if row is None:
             session.add(SystemModule(key=manifest.key, version=manifest.version, enabled=True))
             notes.append(f"安装模块 {manifest.name}（版本 {manifest.version}）")
@@ -120,8 +129,12 @@ def install_modules(session: Session, enabled: Sequence[ModuleManifest]) -> list
                 raise ValueError(
                     f"数据库中的模块 {manifest.key} 版本为 {row.version}，高于当前程序的 {manifest.version}，请使用新版程序"
                 )
-            for migration in sorted(manifest.migrations, key=lambda item: item.version):
-                if row.version < migration.version:
+            pending = [
+                migration for migration in sorted(manifest.migrations, key=lambda item: item.version)
+                if row.version < migration.version
+            ]
+            for migration in pending:
+                if not migration.after_menus:
                     migration.run(session)
                     notes.append(f"升级模块 {manifest.name} 至版本 {migration.version}：{migration.description}")
             if not row.enabled:
@@ -132,6 +145,11 @@ def install_modules(session: Session, enabled: Sequence[ModuleManifest]) -> list
         added = _sync_menus(session, manifest)
         if added:
             notes.append(f"为模块 {manifest.name} 新增 {added} 个菜单或权限")
+        for migration in pending:
+            if migration.after_menus:
+                migration.run(session)
+                notes.append(f"升级模块 {manifest.name} 至版本 {migration.version}：{migration.description}")
+        session.flush()
 
     for key, row in installed.items():
         if key not in enabled_set and row.enabled:
@@ -146,14 +164,20 @@ def _sync_menus(session: Session, manifest: ModuleManifest) -> int:
         row.menu_key: row.menu_id
         for row in session.scalars(select(SystemModuleMenu).where(SystemModuleMenu.module_key == manifest.key))
     }
-    names = {menu.key: menu.name for menu in manifest.menus}
     added = 0
     for menu in manifest.menus:
         if menu.key in known:
             continue
-        parent_id = None
+        parent_id = parent_name = None
         if menu.parent is not None:
-            parent_id = known.get(menu.parent)
+            parent_module, parent_key = split_ref(manifest.key, menu.parent)
+            if parent_module == manifest.key:
+                parent_id = known.get(parent_key)
+            else:
+                parent_id = menu_id_of(session, parent_module, parent_key)
+            parent_record = session.get(MenuModel, parent_id) if parent_id is not None else None
+            parent_id = parent_record.id if parent_record is not None else None
+            parent_name = parent_record.name if parent_record is not None else None
             if parent_id is None:
                 # 管理员删除了上级菜单，下级权限也不再自动创建。
                 session.add(SystemModuleMenu(module_key=manifest.key, menu_key=menu.key, menu_id=None))
@@ -163,7 +187,7 @@ def _sync_menus(session: Session, manifest: ModuleManifest) -> int:
             name=menu.name, type=menu.type, icon=menu.icon, order=menu.order,
             permission=menu.permission, route_name=menu.route_name, route_path=menu.route_path,
             component_path=menu.component_path, redirect=menu.redirect, hidden=menu.hidden,
-            parent_id=parent_id, parent_name=names.get(menu.parent), available=True, cache=False,
+            parent_id=parent_id, parent_name=parent_name, available=True, cache=False,
         )
         session.add(record)
         session.flush()

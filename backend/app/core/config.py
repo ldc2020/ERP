@@ -133,6 +133,20 @@ class Settings(BaseSettings):
     IGNORE_OPERATION_FUNCTION: List[str] = ["get_captcha_for_login"]
 
     # ================================================= #
+    # ****************** 群机器人与识别服务 ****************** #
+    # ================================================= #
+    # 群机器人外呼默认禁止访问内网地址；需要调用同一内网的服务时设为 true
+    CHAT_BOT_ALLOW_PRIVATE_NETWORK: bool = False
+    CHAT_BOT_TIMEOUT: float = 10
+    # 智能进货的视觉模型（OpenAI 兼容的 /chat/completions 接口）
+    AI_VISION_BASE_URL: str = "https://api.deepseek.com"
+    AI_VISION_API_KEY: Optional[str] = Field(default=None, repr=False)
+    AI_VISION_MODEL: Optional[str] = None
+    AI_VISION_TIMEOUT: float = 90
+    AI_INTAKE_DAILY_LIMIT: int = 200
+    INTAKE_DATA_DIR: Path = BASE_DIR.parent.joinpath("data", "intake")
+
+    # ================================================= #
     # ******************** 中间件配置 ******************* #
     # ================================================= #
     @property

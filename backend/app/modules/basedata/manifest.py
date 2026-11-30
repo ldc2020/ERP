@@ -1,9 +1,14 @@
-from app.modules.manifest import MenuDef, ModuleManifest
+from app.modules.manifest import MenuDef, Migration, ModuleManifest
 
 
 def _tables():
     from app.modules.basedata.models import Goods, NumberSequence, Partner, Unit, Warehouse
     return NumberSequence, Unit, Goods, Partner, Warehouse
+
+
+def _regroup(session):
+    from app.modules.menus import regroup_menu
+    regroup_menu(session, "basedata", "root", "section", order=4)
 
 
 def _page(key: str, name: str, order: int, permission: str) -> tuple[MenuDef, MenuDef]:
@@ -25,9 +30,19 @@ manifest = ModuleManifest(
     router="app.modules.basedata.router:router",
     prefix="/basedata",
     tables=_tables,
+    version=2,
+    migrations=(
+        Migration(2, "基础资料归入进销存板块", _regroup, after_menus=True),
+    ),
     menus=(
+        # 进销存板块：基础资料、采购、库存及智能进货共用的顶层目录。由基础资料声明，
+        # 其他模块都依赖它，用 "basedata:section" 挂在下面。
         MenuDef(
-            key="root", name="基础资料", type=1, icon="DatabaseOutlined", order=10,
+            key="section", name="进销存", type=1, icon="ShopOutlined", order=10,
+            route_name="Trade", route_path="/trade", redirect="/purchase/receipts",
+        ),
+        MenuDef(
+            key="root", name="基础资料", type=1, icon="DatabaseOutlined", order=4, parent="section",
             route_name="Basedata", route_path="/basedata", redirect="/basedata/goods",
         ),
         *_page("goods", "商品", 1, "basedata:goods"),

@@ -48,7 +48,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, reactive, watch, onMounted } from "vue";
+import { ref, reactive, watch, onMounted, onBeforeUnmount } from "vue";
 import type { MenuProps } from "ant-design-vue";
 import { useRouter, useRoute } from "vue-router";
 import storage from '@/auth/storage'
@@ -59,6 +59,10 @@ import { h } from 'vue'
 import { listToTree } from '@/utils/util'
 import request from '@/utils/axios'
 import { displayName, setCompanyName } from '@/auth/branding'
+import { navItems, openKeysFor } from './navMenu.js'
+import ChatNavLabel from '@/modules/chat/ChatNavLabel.vue'
+import { chatApi } from '@/modules/chat/api.js'
+import { setChatUnread } from '@/modules/chat/unread.js'
 
 const router = useRouter();
 const route = useRoute();
@@ -66,21 +70,10 @@ const mobileMenuOpen = ref(false);
 
 const menuState = reactive({
   collapsed: false,
-  rootSubmenuKeys: [],
   openKeys: [],
   selectedKeys: [route.path],
   menus: []
 })
-
-interface MenuItemType {
-  key: string,
-  title: string,
-  label: string,
-  icon?: any,
-  children?: MenuItemType[]
-}
-
-const menus: MenuItemType[] = reactive([])
 
 const dropDownClick: MenuProps["onClick"] = async ({ key }) => {
   if (key == 1) {
@@ -99,68 +92,38 @@ const dropDownClick: MenuProps["onClick"] = async ({ key }) => {
 
 const handleClick: MenuProps['onClick'] = (menuInfo: any) => {
   mobileMenuOpen.value = false;
-  menuState.openKeys = [menuInfo.keyPath[0]]
+  menuState.openKeys = openKeysFor(menuState.menus, menuInfo.key) || []
   router.push(menuInfo.key)
 }
 
 watch(() => route.path, (newPath) => {
-  const routePath = ['/chat', ...store.state.user.routeList.map(item => item.route_path)];
-  menuState.selectedKeys = [newPath];
-  if (!routePath.includes(newPath)) {
-    menuState.openKeys = [];
-    menuState.selectedKeys = [];
-  }
+  const found = openKeysFor(menuState.menus, newPath)
+  menuState.selectedKeys = found ? [newPath] : [];
+  menuState.openKeys = found ? [...new Set([...menuState.openKeys, ...found])] : []
 })
+
+const iconOf = (name: string) => icons[name] ? () => h(icons[name]) : undefined
 
 onMounted(() => {
   request.get('/api/system/auth/config', { silent: true })
     .then(response => setCompanyName(response.data.data.company_name)).catch(() => {})
   const menuTree = listToTree(store.state.user.routeList);
-  let userMenus = menuGenerator(menuTree);
   menuState.menus = [
-    { key: '/chat', title: '员工聊天', label: '员工聊天', icon: () => h(icons.MessageOutlined) },
-    ...userMenus
+    { key: '/chat', title: '员工聊天', label: h(ChatNavLabel), icon: () => h(icons.MessageOutlined) },
+    ...navItems(menuTree, { icon: iconOf })
   ];
+  menuState.openKeys = openKeysFor(menuState.menus, route.path) || []
+  refreshUnread()
+  unreadTimer = setInterval(refreshUnread, 15000)
 })
 
-let currentParentPath = '';
-let findCurrentParentPathStop = false;
-
-const menuGenerator = (routers) => {
-  const routerList = [];
-  for (const item of routers) {
-    if (item.hidden) {
-      continue;
-    }
-
-    let icon = null;
-    if (item.icon) {
-      icon = () => h(icons[item.icon])
-    }
-
-    if (item.route_path == route.path) {
-      findCurrentParentPathStop = true;
-      menuState.openKeys = [currentParentPath];
-    }
-    const routerItem: MenuItemType = {
-      key: item.route_path,
-      title: item.name,
-      label: item.name,
-      icon: icon,
-    }
-    if (item.children && item.children.length > 0) {
-      if (!findCurrentParentPathStop) {
-        currentParentPath = item.route_path;
-      }
-      menuState.rootSubmenuKeys.push(item.key)
-      routerItem.children = menuGenerator(item.children)
-    }
-
-    routerList.push(routerItem)
-  }
-
-  return routerList;
+// 聊天页自己按会话列表更新未读数，其他页面每 15 秒查询一次总数。
+let unreadTimer
+function refreshUnread() {
+  if (route.path === '/chat' || document.visibilityState === 'hidden') return
+  chatApi.unread().then(result => setChatUnread(result.total)).catch(() => {})
 }
+onBeforeUnmount(() => clearInterval(unreadTimer))
 </script>
 
 <style lang="scss" scoped>

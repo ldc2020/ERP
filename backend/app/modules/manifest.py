@@ -13,6 +13,7 @@ class MenuDef:
     key: str
     name: str
     type: int  # 1 目录，2 页面，3 按钮
+    # 同模块菜单写 key；挂到依赖模块的菜单下写 "模块:key"，例如 "basedata:section"。
     parent: Optional[str] = None
     permission: str = ""
     route_name: Optional[str] = None
@@ -31,6 +32,7 @@ class Migration:
     version: int
     description: str
     run: Callable[[Session], None]
+    after_menus: bool = False  # True 时在补齐本模块菜单之后执行，可以引用新加的菜单
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,11 @@ class ModuleManifest:
             raise ValueError(f"模块 {self.key} 的菜单键重复")
         known = set()
         for menu in self.menus:
-            if menu.parent is not None and menu.parent not in known:
+            if menu.parent is not None and ":" in menu.parent:
+                module = menu.parent.split(":", 1)[0]
+                if module not in self.depends:
+                    raise ValueError(f"模块 {self.key} 的菜单 {menu.key} 挂在 {menu.parent} 下，须依赖模块 {module}")
+            elif menu.parent is not None and menu.parent not in known:
                 raise ValueError(f"模块 {self.key} 的菜单 {menu.key} 必须排在父菜单 {menu.parent} 之后")
             known.add(menu.key)
         for migration in self.migrations:

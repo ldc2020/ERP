@@ -64,12 +64,18 @@
               <strong class="number">{{ detail.total_amount ?? '未定价' }}</strong>
             </a-descriptions-item>
             <a-descriptions-item v-if="detail.description" label="备注" :span="2">{{ detail.description }}</a-descriptions-item>
+            <a-descriptions-item v-if="source" label="原始照片" :span="2">
+              <a-button size="small" @click="photosOpen = true"><PictureOutlined /> 查看智能进货 {{ source.no }} 的 {{ source.images.length }} 张照片</a-button>
+            </a-descriptions-item>
           </a-descriptions>
           <a-table class="lines" :columns="detailLineColumns" :data-source="detail.lines" :pagination="false"
             row-key="id" size="small" :scroll="{ x: 560 }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'quantity'">{{ record.quantity }} {{ record.unit_name }}</template>
-              <template v-else-if="column.dataIndex === 'unit_price'">{{ record.unit_price ?? '未定价' }}</template>
+              <template v-else-if="column.dataIndex === 'unit_price'">
+                <span v-if="record.unit_price === null && detail.status === 'draft'" class="missing">未定价（确认前必填）</span>
+                <template v-else>{{ record.unit_price ?? '未定价' }}</template>
+              </template>
               <template v-else-if="column.dataIndex === 'amount'">{{ record.amount ?? '—' }}</template>
             </template>
           </a-table>
@@ -92,6 +98,10 @@
       </template>
     </a-drawer>
 
+    <a-modal v-model:open="photosOpen" :title="`原始照片 · ${source?.no || ''}`" :footer="null" width="min(760px, 100vw)">
+      <PhotoViewer v-if="source && photosOpen" :job-id="source.job_id" :images="source.images.map((id, index) => ({ id, page_no: index + 1 }))" />
+    </a-modal>
+
     <a-modal v-model:open="reverseOpen" title="冲销收货单" ok-text="冲销" cancel-text="取消" :confirm-loading="acting"
       :ok-button-props="{ danger: true, disabled: !reverseReason.trim() }" @ok="reverse">
       <p>冲销后从库存中扣回这张单据的全部数量，原单保留并标记为已冲销。库存已被用掉时无法冲销。</p>
@@ -106,20 +116,21 @@
       :mask-closable="false">
       <a-form layout="vertical">
         <div class="form-grid">
-          <a-form-item label="供应商" required>
+          <a-form-item label="供应商" required :validate-status="missing(form.partner_id)" :help="missing(form.partner_id) && '请选择供应商'">
             <a-select v-model:value="form.partner_id" :options="supplierOptions" placeholder="选择供应商" show-search
               option-filter-prop="label" />
           </a-form-item>
-          <a-form-item label="收货仓库" required>
+          <a-form-item label="收货仓库" required :validate-status="missing(form.warehouse_id)" :help="missing(form.warehouse_id) && '请选择仓库'">
             <a-select v-model:value="form.warehouse_id" :options="warehouseOptions" placeholder="选择仓库" />
           </a-form-item>
-          <a-form-item label="收货日期" required>
+          <a-form-item label="收货日期" required :validate-status="missing(form.business_date)" :help="missing(form.business_date) && '请填写收货日期'">
             <a-input v-model:value="form.business_date" type="date" />
           </a-form-item>
         </div>
         <a-form-item label="商品明细" required
           :extra="showPrice ? '确认收货前每一行都需要填写单价' : '你没有价格权限，单价由有权限的同事补全'">
-          <LinesEditor :lines="form.lines" :goods="goodsForForm" :with-price="showPrice" />
+          <LinesEditor :lines="form.lines" :goods="goodsForForm" :with-price="showPrice" :highlight="highlight"
+            :price-required="showPrice && highlight" />
         </a-form-item>
         <a-form-item label="备注">
           <a-textarea v-model:value="form.description" :rows="2" :maxlength="1000" />
@@ -147,6 +158,9 @@ import LinesEditor from '@/modules/common/LinesEditor.vue'
 import { isQuantity } from '@/modules/common/decimal'
 import { blankLine, editableLines, linesPayload } from '@/modules/common/lines'
 import { STATUS_COLORS, STATUS_OPTIONS, formatTime, today } from '@/modules/common/status'
+import { PictureOutlined } from '@ant-design/icons-vue'
+import { intakeApi } from '@/modules/intake/api.js'
+import PhotoViewer from '@/modules/intake/components/PhotoViewer.vue'
 import {
   confirmReceipt, createReceipt, deleteReceipt, getReceipt, listReceipts, reverseReceipt, updateReceipt,
 } from '../api'
@@ -211,12 +225,26 @@ const acting = ref(false)
 const reverseOpen = ref(false)
 const reverseReason = ref('')
 
+// 由智能进货生成的收货单可以对照原始照片；没有启用智能进货的实例接口不存在，静默忽略
+const source = ref(null)
+const photosOpen = ref(false)
+async function loadSource(id) {
+  source.value = null
+  try {
+    const result = await intakeApi.receiptSource(id)
+    if (result && String(detail.value?.id) === String(id)) source.value = result
+  } catch {
+    // 未启用智能进货
+  }
+}
+
 async function openDetail(id) {
   detailOpen.value = true
   detailLoading.value = true
   if (String(route.query.id) !== String(id)) router.replace({ query: { ...route.query, id } })
   try {
     detail.value = (await getReceipt(id)).data.data
+    loadSource(id)
   } catch {
     detailOpen.value = false
   } finally {
@@ -271,6 +299,9 @@ const saving = ref(false)
 const editingId = ref(null)
 const editingGoods = ref([])
 const form = reactive({ partner_id: undefined, warehouse_id: undefined, business_date: today(), description: '', lines: [] })
+// 修改已有草稿时立即标出缺失的必填项；新录入在第一次点保存后再标红
+const highlight = ref(false)
+const missing = value => (highlight.value && !value ? 'error' : '')
 const goodsForForm = computed(() => {
   const known = new Set(options.value.goods.map(item => item.id))
   return [...options.value.goods, ...editingGoods.value.filter(item => !known.has(item.id))]
@@ -286,10 +317,12 @@ function openForm(record = null) {
   editingGoods.value = (record?.lines || []).map(line => ({
     id: line.goods_id, code: line.goods_code, name: `${line.goods_name}（已停用）`, spec: line.goods_spec, unit_name: line.unit_name,
   }))
+  highlight.value = Boolean(record)
   formOpen.value = true
 }
 
 async function save() {
+  highlight.value = true
   if (!form.partner_id) return message.warning('请选择供应商')
   if (!form.warehouse_id) return message.warning('请选择收货仓库')
   if (!form.business_date) return message.warning('请填写收货日期')
@@ -332,5 +365,6 @@ onMounted(async () => {
 .actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ledger-link { margin-right: auto; }
 .number { font-variant-numeric: tabular-nums; }
+.missing { color: #d92d20; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
 </style>

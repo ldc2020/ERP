@@ -3,13 +3,16 @@
     <div v-for="(line, index) in lines" :key="line.key" class="line">
       <span class="line-no">{{ index + 1 }}</span>
       <a-select v-model:value="line.goods_id" class="goods" placeholder="选择商品" show-search
-        :filter-option="filterGoods" :options="goodsOptions" :disabled="disabled" aria-label="商品" />
+        :filter-option="filterGoods" :options="goodsOptions" :disabled="disabled" aria-label="商品"
+        :status="highlight && !line.goods_id && (line.quantity || lines.length === 1) ? 'error' : ''" />
       <span class="unit">{{ goodsById[line.goods_id]?.unit_name || '' }}</span>
       <a-input-number v-model:value="line.quantity" class="number" string-mode :precision="3" :min="0"
-        placeholder="数量" :disabled="disabled" aria-label="数量" />
+        placeholder="数量" :disabled="disabled" aria-label="数量"
+        :status="highlight && (line.goods_id || lines.length === 1) && !isQuantity(line.quantity) ? 'error' : ''" />
       <template v-if="withPrice">
         <a-input-number v-model:value="line.unit_price" class="number" string-mode :precision="4" :min="0"
-          placeholder="单价" :disabled="disabled" aria-label="单价" />
+          :placeholder="priceRequired ? '单价（确认前必填）' : '单价'" :disabled="disabled" aria-label="单价"
+          :status="priceRequired && line.goods_id && (line.unit_price === undefined || line.unit_price === null || line.unit_price === '') ? 'error' : ''" />
         <span class="amount">{{ lineAmount(line.quantity, line.unit_price) || '—' }}</span>
       </template>
       <a-button type="link" danger :disabled="disabled || lines.length === 1" aria-label="删除这一行"
@@ -24,7 +27,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { lineAmount, sumAmounts } from './decimal'
+import { isQuantity, lineAmount, sumAmounts } from './decimal'
 import { blankLine } from './lines'
 
 const props = defineProps({
@@ -32,6 +35,9 @@ const props = defineProps({
   goods: { type: Array, default: () => [] },
   withPrice: Boolean,
   disabled: Boolean,
+  highlight: Boolean,      // 必填且缺失的商品、数量标红
+  priceRequired: Boolean,  // 确认入库前必须有单价：未填的单价标红
+
 })
 
 const goodsById = computed(() => Object.fromEntries(props.goods.map(item => [item.id, item])))

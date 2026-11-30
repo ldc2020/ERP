@@ -22,6 +22,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ERPStartURL</key>
 	<string>http://106.52.18.229/</string>
+	<key>NSCameraUsageDescription</key>
+	<string>智能进货需要使用相机拍摄送货单。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>智能进货需要从相册选择送货单照片。</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>

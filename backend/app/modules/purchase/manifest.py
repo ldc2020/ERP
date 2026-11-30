@@ -1,9 +1,14 @@
-from app.modules.manifest import MenuDef, ModuleManifest
+from app.modules.manifest import MenuDef, Migration, ModuleManifest
 
 
 def _tables():
     from app.modules.purchase.models import Receipt, ReceiptLine
     return Receipt, ReceiptLine
+
+
+def _regroup(session):
+    from app.modules.menus import regroup_menu
+    regroup_menu(session, "purchase", "root", "basedata:section", order=2)
 
 
 manifest = ModuleManifest(
@@ -14,9 +19,11 @@ manifest = ModuleManifest(
     prefix="/purchase",
     depends=("basedata", "inventory"),
     tables=_tables,
+    version=2,
+    migrations=(Migration(2, "采购归入进销存板块", _regroup, after_menus=True),),
     menus=(
         MenuDef(
-            key="root", name="采购", type=1, icon="ShoppingCartOutlined", order=20,
+            key="root", name="采购", type=1, icon="ShoppingCartOutlined", order=2, parent="basedata:section",
             route_name="Purchase", route_path="/purchase", redirect="/purchase/receipts",
         ),
         MenuDef(

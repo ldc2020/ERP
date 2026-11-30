@@ -6,10 +6,11 @@ const isSaved = item => Number.isInteger(item.id)
 const sameMessage = (left, right) => left.id === right.id || (
   left.client_id && left.client_id === right.client_id && left.sender_id === right.sender_id
 )
+const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
 
-// The page owns lifecycle; the controller owns requests, pagination and retry state.
-export function useChat({ api, currentUser, pollInterval = 2000 }) {
-  const contacts = ref([])
+// The page owns layout and lifecycle; the controller owns requests, pagination, unread and retry state.
+export function useChat({ api, currentUser, pollInterval = 2000, hiddenInterval = 10000, autoSelect = true }) {
+  const conversations = ref([])
   const selectedId = ref(null)
   const messagesByRoom = ref({})
   const historyLoaded = ref({})
@@ -20,15 +21,17 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
   const syncError = ref('')
   const actionError = ref('')
   const messages = computed(() => messagesByRoom.value[selectedId.value] || [])
-  const selectedContact = computed(() => contacts.value.find(item => item.id === selectedId.value))
+  const selected = computed(() => conversations.value.find(item => item.id === selectedId.value))
   const hasOlder = computed(() => olderByRoom.value[selectedId.value] || false)
   const failedMessages = computed(() => messages.value.filter(item => item.status === 'failed'))
+  const unreadTotal = computed(() => conversations.value.reduce((sum, item) => sum + (item.unread_count || 0), 0))
   let timer
   let stopped = false
   let polling = false
   let messageRequests = 0
   let selectionVersion = 0
   const synchronizedThrough = {}
+  const readThrough = {}
 
   function mergeMessages(roomId, incoming) {
     const merged = [...(messagesByRoom.value[roomId] || [])]
@@ -45,21 +48,39 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
     messagesByRoom.value = { ...messagesByRoom.value, [roomId]: merged }
   }
 
-  async function refreshContacts(silent = false) {
-    const result = await api.listContacts({ silent })
-    if (!stopped) contacts.value = result
+  // A read report that is still in flight must not be undone by an older list response.
+  function applyLocalRead(list) {
+    return list.map(item => {
+      const read = readThrough[item.id]
+      if (!read || item.last_read_id >= read) return item
+      const latest = item.last_message?.id || 0
+      return { ...item, last_read_id: read, unread_count: latest <= read ? 0 : item.unread_count, mentioned_me: latest <= read ? false : item.mentioned_me }
+    })
+  }
+
+  async function refreshConversations(silent = false) {
+    const result = await api.listConversations({ silent })
+    if (!stopped) conversations.value = applyLocalRead(result)
+  }
+
+  function upsertConversation(conversation) {
+    conversations.value = [conversation, ...conversations.value.filter(item => item.id !== conversation.id)]
+  }
+
+  function forgetConversation(roomId) {
+    conversations.value = conversations.value.filter(item => item.id !== roomId)
+    if (selectedId.value === roomId) selectedId.value = null
   }
 
   async function initialize() {
     loadingContacts.value = true
     actionError.value = ''
     try {
-      await refreshContacts()
-      // The chat component ignores room changes while its contact list loads.
+      await refreshConversations()
       loadingContacts.value = false
       await nextTick()
       if (stopped) return
-      if (contacts.value.length && selectedId.value === null) await selectConversation(contacts.value[0].id)
+      if (autoSelect && conversations.value.length && selectedId.value === null) await selectConversation(conversations.value[0].id)
     } catch (error) {
       actionError.value = errorMessage(error)
     } finally {
@@ -118,7 +139,7 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
     if (stopped || polling) return
     polling = true
     try {
-      await refreshContacts(true)
+      await refreshConversations(true)
       const roomId = selectedId.value
       if (roomId && historyLoaded.value[roomId] && messageRequests === 0) {
         // Send responses can jump past unseen incoming messages. Only fetched
@@ -151,12 +172,13 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
     }
   }
 
+  // 页面可见时按 pollInterval 同步，切到后台放慢到 hiddenInterval。
   function start() {
     stopped = false
     clearTimeout(timer)
     const tick = async () => {
       await poll()
-      if (!stopped) timer = setTimeout(tick, pollInterval)
+      if (!stopped) timer = setTimeout(tick, isHidden() ? hiddenInterval : pollInterval)
     }
     timer = setTimeout(tick, pollInterval)
   }
@@ -166,36 +188,70 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
     clearTimeout(timer)
   }
 
-  async function addContact(userId) {
+  async function markRead() {
+    const roomId = selectedId.value
+    const conversation = selected.value
+    const latest = [...messages.value].reverse().find(isSaved)
+    if (!conversation || !latest || latest.id <= Math.max(conversation.last_read_id || 0, readThrough[roomId] || 0)) return
+    readThrough[roomId] = latest.id
+    conversations.value = applyLocalRead(conversations.value)
+    try {
+      await api.markRead(roomId, latest.id)
+    } catch {
+      delete readThrough[roomId]  // 下次同步时重试
+    }
+  }
+
+  async function openDirect(userId) {
     actionError.value = ''
     try {
-      const contact = await api.addContact(userId)
-      contacts.value = [contact, ...contacts.value.filter(item => item.id !== contact.id)]
-      await selectConversation(contact.id)
-      return contact
+      const conversation = await api.openDirect(userId)
+      upsertConversation(conversation)
+      await selectConversation(conversation.id)
+      return conversation
     } catch (error) {
       actionError.value = errorMessage(error)
       throw error
     }
   }
 
+  async function adopt(conversation) {
+    upsertConversation(conversation)
+    await selectConversation(conversation.id)
+    await poll()
+    return conversation
+  }
+
+  function canSendTo(conversation) {
+    if (!conversation) return false
+    if (conversation.kind === 'group') return !conversation.dissolved
+    return Boolean(conversation.peer?.available)
+  }
+
   async function deliver(roomId, pending) {
     mergeMessages(roomId, [{ ...pending, status: 'sending' }])
     try {
-      const saved = await api.sendMessage(roomId, { content: pending.content, client_id: pending.client_id })
+      const saved = await api.sendMessage(roomId, {
+        content: pending.content, client_id: pending.client_id, mentions: pending.mentions || [],
+      })
       if (!stopped) {
         mergeMessages(roomId, [saved])
-        const contact = contacts.value.find(item => item.id === roomId)
-        if (contact) contact.last_message = saved
+        const conversation = conversations.value.find(item => item.id === roomId)
+        if (conversation) {
+          conversation.last_message = saved
+          conversation.last_read_id = Math.max(conversation.last_read_id || 0, saved.id)
+        }
       }
     } catch (error) {
       const existing = (messagesByRoom.value[roomId] || []).find(item => sameMessage(item, pending))
       // A poll may already have recovered a successful send whose response was lost.
-      if (!stopped && existing && !isSaved(existing)) mergeMessages(roomId, [{ ...pending, status: 'failed' }])
+      if (!stopped && existing && !isSaved(existing)) {
+        mergeMessages(roomId, [{ ...pending, status: 'failed', error: errorMessage(error) }])
+      }
     }
   }
 
-  async function sendMessage({ roomId, content }) {
+  async function sendMessage({ roomId, content, mentions = [] }) {
     content = content.trim()
     actionError.value = ''
     if (!content || content.length > 4000) {
@@ -203,15 +259,17 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
       return
     }
     roomId = Number(roomId)
-    const contact = contacts.value.find(item => item.id === roomId)
-    if (!contact || !contact.user.available) {
-      actionError.value = '该员工已停用，暂时无法发送消息'
+    const conversation = conversations.value.find(item => item.id === roomId)
+    if (!canSendTo(conversation)) {
+      actionError.value = conversation?.kind === 'group' ? '群聊已解散，不能再发送消息' : '该员工已停用，暂时无法发送消息'
       return
     }
     const clientId = createUuid()
+    const user = toValue(currentUser)
     await deliver(roomId, {
-      id: `pending:${clientId}`, sender_id: toValue(currentUser).id, content,
-      created_at: new Date().toISOString(), client_id: clientId,
+      id: `pending:${clientId}`, sender_id: user.id, sender_type: 'user', kind: 'text',
+      sender: { id: user.id, username: user.username, name: user.name, avatar: user.avatar },
+      content, mentions, created_at: new Date().toISOString(), client_id: clientId,
     })
   }
 
@@ -221,8 +279,10 @@ export function useChat({ api, currentUser, pollInterval = 2000 }) {
   }
 
   return {
-    contacts, selectedId, selectedContact, messages, hasOlder, failedMessages,
+    conversations, selectedId, selected, messages, hasOlder, failedMessages, unreadTotal,
     loadingContacts, loadingMessages, loadingOlder, syncError, actionError,
-    initialize, selectConversation, loadOlder, addContact, sendMessage, retryMessage, poll, start, stop,
+    initialize, selectConversation, loadOlder, poll, start, stop, markRead,
+    openDirect, adopt, forgetConversation, upsertConversation, canSendTo,
+    sendMessage, retryMessage,
   }
 }

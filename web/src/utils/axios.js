@@ -96,6 +96,8 @@ request.interceptors.request.use(config => {
 
 request.interceptors.response.use(response => {
   assertCurrentSession(response.config)
+  // 照片等二进制内容没有统一的 JSON 信封
+  if (response.config.responseType === 'blob' && response.status === 200) return response
   if (response.data.code !== 200) {
     return errorHandler({ response, config: response.config })
   }

@@ -58,5 +58,14 @@ def init():
     data.run()
 
 
+@shell_app.command("check-ai")
+def check_ai():
+    """
+    用内置样例单据检查智能进货的识别服务配置（API Key、模型是否支持图片、能否返回 JSON）
+    """
+    from app.modules.intake.check import run as check
+    raise typer.Exit(code=check())
+
+
 if __name__ == '__main__':
     shell_app()

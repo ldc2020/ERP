@@ -13,5 +13,7 @@ RUN pip install --no-cache-dir \
     -r requirements.txt
 RUN useradd --create-home erp
 COPY --chown=erp:erp . .
+# 智能进货照片的数据卷挂载点；新建卷时继承这里的属主
+RUN mkdir -p /app/data/intake && chown -R erp:erp /app/data
 USER erp
 CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]

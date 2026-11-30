@@ -2,7 +2,7 @@
 
 from typing import Iterable, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.basedata.models import Goods, Partner, Unit, Warehouse
@@ -61,3 +61,54 @@ async def names_by_id(session: AsyncSession, model, ids: Iterable[int]) -> dict[
     if not ids:
         return {}
     return {row.id: row.name for row in await session.execute(select(model.id, model.name).where(model.id.in_(ids)))}
+
+
+async def new_code(session: AsyncSession, model, prefix: str) -> str:
+    """按前缀生成本实例内未被占用的编号，例如 SP0003、WL0012。"""
+
+    from app.modules.common import conflict, next_number
+
+    for _ in range(1000):
+        candidate = await next_number(session, prefix)
+        if await session.scalar(select(model.id).where(model.code == candidate)) is None:
+            return candidate
+    raise conflict("无法生成编号，请在基础资料中手动填写")
+
+
+async def find_or_create_unit(session: AsyncSession, name: str) -> Unit:
+    name = name.strip()
+    unit = await session.scalar(select(Unit).where(func.lower(Unit.name) == name.lower()))
+    if unit is not None:
+        if not unit.available:
+            raise bad_request(f"计量单位 {unit.name} 已停用")
+        return unit
+    unit = Unit(name=name[:20], available=True)
+    session.add(unit)
+    await session.flush()
+    return unit
+
+
+async def create_goods(
+    session: AsyncSession, name: str, spec: Optional[str], unit_id: int, description: Optional[str] = None,
+) -> Goods:
+    goods = Goods(
+        code=await new_code(session, Goods, "SP"), name=name.strip()[:100], spec=(spec or "").strip()[:100] or None,
+        unit_id=unit_id, description=description, available=True,
+    )
+    session.add(goods)
+    await session.flush()
+    return goods
+
+
+async def create_supplier(
+    session: AsyncSession, name: str, contact: Optional[str] = None, phone: Optional[str] = None,
+    address: Optional[str] = None, description: Optional[str] = None,
+) -> Partner:
+    partner = Partner(
+        code=await new_code(session, Partner, "WL"), name=name.strip()[:200], is_supplier=True, is_customer=False,
+        contact=(contact or "").strip()[:50] or None, phone=(phone or "").strip()[:50] or None,
+        address=(address or "").strip()[:500] or None, description=description, available=True,
+    )
+    session.add(partner)
+    await session.flush()
+    return partner

@@ -29,7 +29,7 @@ PRESET_ROLES = (
         permissions=WORKPLACE + (
             "purchase:receipt:query", "purchase:receipt:create", "purchase:receipt:price",
             "basedata:goods:query", "basedata:partner:query", "basedata:warehouse:query",
-            "inventory:balance:query",
+            "inventory:balance:query", "intake:job:use", "intake:job:create_master",
         ),
         description="录入采购收货单并填写采购价格，查看库存结存",
     ),

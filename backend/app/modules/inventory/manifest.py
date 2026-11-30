@@ -1,9 +1,14 @@
-from app.modules.manifest import MenuDef, ModuleManifest
+from app.modules.manifest import MenuDef, Migration, ModuleManifest
 
 
 def _tables():
     from app.modules.inventory.models import Balance, Ledger, Opening, OpeningLine, OpeningMark
     return Balance, Ledger, Opening, OpeningLine, OpeningMark
+
+
+def _regroup(session):
+    from app.modules.menus import regroup_menu
+    regroup_menu(session, "inventory", "root", "basedata:section", order=3)
 
 
 manifest = ModuleManifest(
@@ -14,9 +19,11 @@ manifest = ModuleManifest(
     prefix="/inventory",
     depends=("basedata",),
     tables=_tables,
+    version=2,
+    migrations=(Migration(2, "库存归入进销存板块", _regroup, after_menus=True),),
     menus=(
         MenuDef(
-            key="root", name="库存", type=1, icon="InboxOutlined", order=30,
+            key="root", name="库存", type=1, icon="InboxOutlined", order=3, parent="basedata:section",
             route_name="Inventory", route_path="/inventory", redirect="/inventory/balances",
         ),
         MenuDef(

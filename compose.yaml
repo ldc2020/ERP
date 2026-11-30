@@ -32,11 +32,19 @@ services:
       SECRET_KEY: ${ERP_SECRET_KEY:?Set ERP_SECRET_KEY to a unique signing key}
       DEBUG: "false"
       CAPTCHA_ENABLE: ${CAPTCHA_ENABLE:-false}
-      ERP_MODULES: ${ERP_MODULES-basedata,inventory,purchase}
+      ERP_MODULES: ${ERP_MODULES-basedata,inventory,purchase,intake}
       ALLOW_ORIGINS: '[]'
       ALLOW_CREDENTIALS: "false"
+      # 智能进货的视觉模型（OpenAI 兼容接口）；未填写 Key 时只能手动录入
+      AI_VISION_BASE_URL: ${AI_VISION_BASE_URL:-https://api.deepseek.com}
+      AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_INTAKE_DAILY_LIMIT: ${AI_INTAKE_DAILY_LIMIT:-200}
+      # 群机器人外呼默认禁止访问内网地址
+      CHAT_BOT_ALLOW_PRIVATE_NETWORK: ${CHAT_BOT_ALLOW_PRIVATE_NETWORK:-false}
     volumes:
       - avatar-data:/app/app/static/avatar
+      - intake-data:/app/data/intake
     depends_on:
       db:
         condition: service_healthy
@@ -54,3 +62,4 @@ volumes:
   postgres-data:
   redis-data:
   avatar-data:
+  intake-data:

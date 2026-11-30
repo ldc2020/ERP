@@ -109,7 +109,7 @@ class ModuleInstallTest(TestCase):
         run_init(self.name)
         run_init(self.name)
 
-        self.assertEqual(query(self.name, "SELECT count(*) FROM system_menu")[0][0], core_menus + 21)
+        self.assertEqual(query(self.name, "SELECT count(*) FROM system_menu")[0][0], core_menus + 24)
         self.assertEqual(
             query(self.name, "SELECT menu_id FROM system_role_menus WHERE role_id = %s", (custom_role,)), [(2,)],
         )
@@ -126,7 +126,58 @@ class ModuleInstallTest(TestCase):
         )
         self.assertIsNotNone(query(self.name, "SELECT to_regclass('purchase_receipt')")[0][0])
         run_init(self.name)
-        self.assertEqual(query(self.name, "SELECT count(*) FROM system_menu")[0][0], core_menus + 21)
+        self.assertEqual(query(self.name, "SELECT count(*) FROM system_menu")[0][0], core_menus + 24)
+
+    def test_trade_menus_are_grouped_under_one_section(self):
+        run_init(self.name)
+        rows = query(self.name, """
+            SELECT child.name, parent.name, child."order" FROM system_menu child
+            JOIN system_menu parent ON parent.id = child.parent_id
+            WHERE child.route_path IN ('/basedata', '/purchase', '/inventory') ORDER BY child."order"
+        """)
+        self.assertEqual(rows, [("采购", "进销存", 2), ("库存", "进销存", 3), ("基础资料", "进销存", 4)])
+        self.assertEqual(query(self.name, "SELECT parent_id FROM system_menu WHERE route_path = '/trade'"), [(None,)])
+
+    def test_upgrade_moves_module_roots_into_the_section_and_keeps_role_access(self):
+        run_init(self.name)
+        # 还原成第一批的样子：三个模块目录在顶层，没有进销存目录，模块版本为 1。
+        query(self.name, "UPDATE system_menu SET parent_id = NULL, parent_name = NULL, \"order\" = 10 "
+                         "WHERE route_path IN ('/basedata', '/purchase', '/inventory')")
+        query(self.name, "DELETE FROM system_menu WHERE route_path = '/trade'")
+        query(self.name, "DELETE FROM system_module_menu WHERE module_key = 'basedata' AND menu_key = 'section'")
+        query(self.name, "UPDATE system_module SET version = 1 WHERE key IN ('basedata', 'inventory', 'purchase')")
+        # 管理员自建的岗位只授权了库存目录和结存页面；另一个目录已被管理员挪到别处。
+        query(self.name, "INSERT INTO system_role (name, \"order\", data_scope, available) VALUES ('库存查询', 9, 1, true)")
+        role = query(self.name, "SELECT id FROM system_role WHERE name = '库存查询'")[0][0]
+        query(self.name, "INSERT INTO system_role_menus (role_id, menu_id) SELECT %s, id FROM system_menu "
+                         "WHERE route_path IN ('/inventory', '/inventory/balances')", (role,))
+        query(self.name, "UPDATE system_menu SET parent_id = (SELECT id FROM system_menu WHERE route_path = '/dashboard') "
+                         "WHERE route_path = '/basedata'")
+        before = query(self.name, "SELECT count(*) FROM system_menu")[0][0]
+
+        run_init(self.name)
+        run_init(self.name)
+
+        self.assertEqual(query(self.name, "SELECT count(*) FROM system_menu")[0][0], before + 1)
+        section = query(self.name, "SELECT id FROM system_menu WHERE route_path = '/trade'")[0][0]
+        self.assertEqual(
+            query(self.name, "SELECT route_path, parent_id, \"order\" FROM system_menu "
+                             "WHERE route_path IN ('/purchase', '/inventory') ORDER BY route_path"),
+            [("/inventory", section, 3), ("/purchase", section, 2)],
+        )
+        self.assertNotEqual(query(self.name, "SELECT parent_id FROM system_menu WHERE route_path = '/basedata'"),
+                            [(section,)])
+        self.assertEqual(query(self.name, "SELECT count(*) FROM system_role_menus WHERE role_id = %s AND menu_id = %s",
+                               (role, section)), [(1,)])
+        for preset in ("采购员", "仓管员"):
+            self.assertEqual(query(self.name, """
+                SELECT count(*) FROM system_role_menus rm JOIN system_role r ON r.id = rm.role_id
+                WHERE r.name = %s AND rm.menu_id = %s""", (preset, section)), [(1,)])
+        self.assertEqual(
+            query(self.name, "SELECT key, version FROM system_module WHERE key IN ('basedata', 'inventory', 'purchase') "
+                             "ORDER BY key"),
+            [("basedata", 2), ("inventory", 2), ("purchase", 2)],
+        )
 
     def test_menus_deleted_by_admin_are_not_recreated(self):
         run_init(self.name)
@@ -136,8 +187,9 @@ class ModuleInstallTest(TestCase):
         self.assertEqual(query(self.name, "SELECT count(*) FROM system_menu")[0][0], before)
 
 
-@skipUnless(POSTGRES_URL, "Set CHAT_TEST_POSTGRES_URL to run disposable PostgreSQL integration tests")
-class TradeFlowTest(IsolatedAsyncioTestCase):
+class TradeHarness(IsolatedAsyncioTestCase):
+    """每个测试类一个临时库：初始化全部模块，alice 采购员、bob 仓管员、carol 业务负责人、dave 无岗位。"""
+
     @classmethod
     def setUpClass(cls):
         cls.name = create_database("erp_trade_test")
@@ -178,9 +230,9 @@ class TradeFlowTest(IsolatedAsyncioTestCase):
         self.no_log.stop()
         await self.engine.dispose()
 
-    async def request(self, method, path, user="admin", body=None):
+    async def request(self, method, path, user="admin", body=None, raw=None, content_type=b"application/json"):
         path, _, query_string = path.partition("?")
-        headers = [(b"content-type", b"application/json")]
+        headers = [(b"content-type", content_type)]
         token = create_jwt_token(JWTPayload(
             sub=user, is_refresh=False, exp=datetime.now(timezone.utc) + timedelta(hours=1),
         ))
@@ -191,8 +243,11 @@ class TradeFlowTest(IsolatedAsyncioTestCase):
         async def receive():
             nonlocal received
             if received:
-                return {"type": "http.disconnect"}
+                # 响应发完之前客户端一直在线；文件响应会同时监听断开
+                await asyncio.Event().wait()
             received = True
+            if raw is not None:
+                return {"type": "http.request", "body": raw}
             return {"type": "http.request", "body": json.dumps(body).encode() if body is not None else b""}
 
         async def send(message):
@@ -205,7 +260,11 @@ class TradeFlowTest(IsolatedAsyncioTestCase):
             "client": ("127.0.0.1", 12345), "server": ("test", 80),
         }, receive, send)
         status = next(item["status"] for item in messages if item["type"] == "http.response.start")
-        payload = json.loads(b"".join(item.get("body", b"") for item in messages if item["type"] == "http.response.body"))
+        content = b"".join(item.get("body", b"") for item in messages if item["type"] == "http.response.body")
+        start = next(item for item in messages if item["type"] == "http.response.start")
+        if dict(start.get("headers", [])).get(b"content-type", b"").startswith(b"image/"):
+            return status, content
+        payload = json.loads(content)
         return status, payload
 
     async def ok(self, method, path, user="admin", body=None):
@@ -234,6 +293,10 @@ class TradeFlowTest(IsolatedAsyncioTestCase):
         rows = await self.ok("GET", f"/api/inventory/balances?goods_id={goods['id']}&warehouse_id={warehouse['id']}&include_zero=true", user)
         return rows[0]["quantity"] if rows else "0.000"
 
+
+
+@skipUnless(POSTGRES_URL, "Set CHAT_TEST_POSTGRES_URL to run disposable PostgreSQL integration tests")
+class TradeFlowTest(TradeHarness):
     async def test_batch_one_acceptance_receipt_to_ledger(self):
         unit, goods, supplier, warehouse = await self.master_data()
         self.assertTrue(goods["code"].startswith("SP"))

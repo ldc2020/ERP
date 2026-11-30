@@ -18,6 +18,7 @@ from app.core.exceptions import (
 from app.api import ApiRouter
 from contextlib import asynccontextmanager
 from app.core.database import close_database, redis_connect
+from app.core.logger import logger
 from starlette.responses import HTMLResponse
 from fastapi.openapi.docs import get_swagger_ui_html, get_redoc_html
 
@@ -29,6 +30,18 @@ async def lifespan(app: FastAPI) -> None:
     """
 
     await redis_connect(app, status=True)
+    try:
+        from app.modules.chat.bots import fail_interrupted_calls
+        await fail_interrupted_calls()
+    except Exception as error:  # 旧库尚未执行初始化升级时没有外呼表
+        logger.warning(f"跳过清理机器人外呼记录：{error}")
+    try:
+        from app.modules.registry import enabled_keys
+        if "intake" in enabled_keys():
+            from app.modules.intake.service import fail_interrupted_jobs
+            await fail_interrupted_jobs()
+    except Exception as error:
+        logger.warning(f"跳过清理未完成的识别：{error}")
 
     try:
         yield

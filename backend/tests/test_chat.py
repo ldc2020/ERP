@@ -29,8 +29,9 @@ from app.schemas.system import JWTPayload
 POSTGRES_URL = os.environ.get("CHAT_TEST_POSTGRES_URL")
 
 
-@skipUnless(POSTGRES_URL, "Set CHAT_TEST_POSTGRES_URL to run disposable PostgreSQL integration tests")
-class ChatApiTest(IsolatedAsyncioTestCase):
+class ChatHarness(IsolatedAsyncioTestCase):
+    """每个测试类使用自己的临时数据库；子类只写测试方法。"""
+
     @classmethod
     def setUpClass(cls):
         cls.database_name = f"erp_chat_test_{uuid4().hex}"
@@ -125,6 +126,10 @@ class ChatApiTest(IsolatedAsyncioTestCase):
             "content": content, "client_id": client_id or str(uuid4()),
         })
 
+
+
+@skipUnless(POSTGRES_URL, "Set CHAT_TEST_POSTGRES_URL to run disposable PostgreSQL integration tests")
+class ChatApiTest(ChatHarness):
     async def test_search_is_authenticated_and_does_not_expose_private_user_fields(self):
         status, _ = await self.request("GET", "/api/chat/users?q=bob", user=None)
         self.assertEqual(status, 401)
@@ -195,7 +200,11 @@ class ChatApiTest(IsolatedAsyncioTestCase):
         self.assertTrue(all(status == 200 and body["code"] == 200 for status, body in responses), responses)
         messages = [body["data"] for _, body in responses]
         self.assertEqual(len({item["id"] for item in messages}), 1)
-        self.assertEqual(set(messages[0]), {"id", "sender_id", "content", "created_at", "client_id"})
+        self.assertEqual(set(messages[0]), {
+            "id", "sender_id", "sender_type", "bot_id", "sender", "kind", "content", "mentions",
+            "reply_to_id", "extra", "created_at", "client_id",
+        })
+        self.assertEqual(messages[0]["sender"]["name"], "Alice")
         self.assertEqual(messages[0]["client_id"], client_id)
         status, same = await self.send_message(conversation, "retry changed text", client_id=client_id)
         self.assertEqual(same["data"], messages[0])

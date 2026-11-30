@@ -5,15 +5,16 @@ import { useChat } from './useChat.js'
 
 const alice = { id: 1, username: 'alice', name: 'Alice', avatar: null }
 const bob = { id: 2, username: 'bob', name: 'Bob', avatar: null, available: true }
-const contact = { id: 7, user: bob, last_message: null }
+const contact = { id: 7, kind: 'direct', name: 'Bob', peer: bob, last_message: null, last_read_id: 0, unread_count: 0 }
 const message = (id, extra = {}) => ({
   id, sender_id: 2, content: `message ${id}`, created_at: '2026-11-24T08:00:00Z',
   client_id: `server-${id}`, ...extra,
 })
 const apiFor = (overrides = {}) => ({
-  listContacts: async () => [contact],
+  listConversations: async () => [contact],
   searchUsers: async () => [],
-  addContact: async () => contact,
+  openDirect: async () => contact,
+  markRead: async () => ({}),
   listMessages: async () => ({ items: [], has_more: false }),
   sendMessage: async () => { throw new Error('offline') },
   ...overrides,
@@ -68,7 +69,7 @@ test('poll skips a second request while a previous poll is still running', async
   let finishPoll
   let requests = 0
   const chat = useChat({ currentUser: alice, api: apiFor({
-    listContacts: async () => {
+    listConversations: async () => {
       requests += 1
       if (requests === 2) await new Promise(resolve => { finishPoll = resolve })
       return [contact]
@@ -86,7 +87,7 @@ test('poll skips a second request while a previous poll is still running', async
 test('late history from another conversation cannot replace the selected conversation', async () => {
   let finishFirst
   const chat = useChat({ currentUser: alice, api: apiFor({
-    listContacts: async () => [],
+    listConversations: async () => [],
     listMessages: async id => id === 7
       ? new Promise(resolve => { finishFirst = resolve })
       : { items: [message(21)], has_more: false },
@@ -169,5 +170,46 @@ test('pending messages use the loaded current account rather than an empty boots
   account.value = alice
   await chat.sendMessage({ roomId: 7, content: 'Hello after account loading' })
   assert.equal(chat.messages.value[0].sender_id, 1)
+  chat.stop()
+})
+
+test('reading the latest message clears unread locally and survives a stale list response', async () => {
+  const unread = { ...contact, unread_count: 2, mentioned_me: true, last_message: message(41) }
+  const reads = []
+  let list = [unread]
+  const chat = useChat({ currentUser: alice, api: apiFor({
+    listConversations: async () => list,
+    listMessages: async () => ({ items: [message(40), message(41)], has_more: false }),
+    markRead: async (id, messageId) => { reads.push([id, messageId]) },
+  }) })
+  await chat.initialize()
+  assert.equal(chat.unreadTotal.value, 2)
+  await chat.markRead()
+  await chat.markRead()
+  assert.deepEqual(reads, [[7, 41]])
+  assert.equal(chat.unreadTotal.value, 0)
+  assert.equal(chat.selected.value.mentioned_me, false)
+  await chat.poll()  // 服务端列表还没反映已读
+  assert.equal(chat.unreadTotal.value, 0)
+  list = [{ ...unread, last_message: message(42), unread_count: 1, last_read_id: 41, mentioned_me: false }]
+  await chat.poll()
+  assert.equal(chat.unreadTotal.value, 1)
+  chat.stop()
+})
+
+test('dissolved groups and disabled peers cannot receive new messages', async () => {
+  const sent = []
+  const group = { id: 9, kind: 'group', name: '采购群', dissolved: true, last_message: null, last_read_id: 0 }
+  const chat = useChat({ currentUser: alice, autoSelect: false, api: apiFor({
+    listConversations: async () => [group, { ...contact, peer: { ...bob, available: false } }],
+    sendMessage: async (...args) => { sent.push(args) },
+  }) })
+  await chat.initialize()
+  assert.equal(chat.selectedId.value, null)
+  await chat.sendMessage({ roomId: 9, content: '还在吗' })
+  assert.equal(chat.actionError.value, '群聊已解散，不能再发送消息')
+  await chat.sendMessage({ roomId: 7, content: '还在吗' })
+  assert.equal(chat.actionError.value, '该员工已停用，暂时无法发送消息')
+  assert.equal(sent.length, 0)
   chat.stop()
 })
