@@ -5,6 +5,7 @@
 
 import io
 import tempfile
+from decimal import Decimal
 from unittest import TestCase, skipUnless
 from unittest.mock import patch
 from uuid import uuid4
@@ -13,6 +14,7 @@ from PIL import Image
 
 from app.core.config import settings
 from app.modules.intake import service, vision
+from app.modules.intake.prompt import SYSTEM_PROMPT
 from app.modules.intake.schema import RecognitionError, extract_json, normalize, parse_date, parse_decimal
 from app.modules.intake.vision import Recognition
 from tests.test_trade_batch1 import POSTGRES_URL, TradeHarness, query
@@ -43,6 +45,52 @@ class RecognitionParsingTest(TestCase):
         self.assertEqual(result["lines"][0]["quantity"], "10.500")
         self.assertIsNone(result["lines"][0]["unit_price"])
         self.assertEqual(result["uncertain"], ["business_date", "lines[0].quantity", "lines[0].unit_price", "supplier.name"])
+
+    def test_prompt_contract_matches_normalized_fields(self):
+        template = extract_json(SYSTEM_PROMPT)
+        self.assertEqual(set(template), set(normalize({})))
+        self.assertEqual(set(template["lines"][0]), {"name", "spec", "unit", "quantity", "unit_price", "amount"})
+
+    def test_order_discount_is_split_into_line_prices(self):
+        result = normalize({
+            "lines": [
+                {"name": "螺纹钢", "quantity": "3", "unit_price": "100", "amount": "300"},
+                {"name": "盘条", "quantity": "2", "unit_price": "50"},  # 没有金额时按 数量 × 单价 计
+            ],
+            "discount": "￥40", "total_amount": "360", "remark": "满400减40",
+        })
+        lines = result["lines"]
+        self.assertEqual([(line["unit_price"], line["amount"]) for line in lines], [("90.0000", "270.00"), ("45.0000", "90.00")])
+        self.assertEqual(result["discount"], "40.00")
+        self.assertEqual(result["remark"], "整单优惠 40.00 元已按金额比例分摊到各行单价；满400减40")
+
+    def test_discount_rounding_lands_on_the_largest_line(self):
+        result = normalize({
+            "lines": [
+                {"name": "A", "quantity": "1", "amount": "1.00"},
+                {"name": "B", "quantity": "1", "amount": "1.00"},
+                {"name": "C", "quantity": "3", "amount": "4.00"},
+            ],
+            "discount": "1", "total_amount": "5",
+        })
+        # 各行按比例四舍五入后是 0.17 + 0.17 + 0.67 = 1.01，多出的 0.01 从金额最大的 C 行退回
+        amounts = [line["amount"] for line in result["lines"]]
+        self.assertEqual(amounts, ["0.83", "0.83", "3.34"])
+        self.assertEqual(sum(Decimal(item) for item in amounts), Decimal("5.00"))
+        self.assertEqual(result["lines"][2]["unit_price"], "1.1133")
+
+    def test_discount_is_not_taken_twice_or_split_without_quantities(self):
+        paid = normalize({  # 天猫订单：行上已是实付价，模型又报了优惠
+            "lines": [{"name": "靠垫", "quantity": "1", "unit_price": "126.8", "amount": "126.8"}],
+            "discount": "132", "total_amount": "126.8", "remark": "商品原价 258.8，平台优惠 132",
+        })
+        self.assertEqual((paid["lines"][0]["unit_price"], paid["remark"]), ("126.8000", "商品原价 258.8，平台优惠 132"))
+        missing = normalize({
+            "lines": [{"name": "螺纹钢", "unit_price": "100", "amount": "300"}], "discount": "40", "total_amount": "260",
+        })
+        self.assertEqual(missing["lines"][0]["amount"], "300.00")
+        self.assertEqual(missing["remark"], "整单优惠 40.00 元未能分摊到各行，请手动调整单价")
+        self.assertIsNone(normalize({"lines": [{"name": "A", "quantity": "1", "amount": "5"}], "discount": "0"})["remark"])
 
     def test_hidden_prices_are_kept_for_staff_without_price_permission(self):
         saved = {"lines": [{"key": "l1", "unit_price": "200.0000", "recognized_amount": "2100.00"}], "recognized_total": "2100.00"}

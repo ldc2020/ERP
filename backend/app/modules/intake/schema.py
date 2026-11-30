@@ -79,6 +79,42 @@ def extract_json(content: str) -> dict:
     return data
 
 
+def _apply_discount(lines: list[dict], discount: Optional[str], total: Optional[str]) -> Optional[str]:
+    """把没分到各行的整单优惠按金额比例摊进各行单价，进货成本按实付计。返回写进备注的说明。
+
+    模型的算术不可靠，所以只让它报出优惠总额，分摊在这里做；无法分摊时各行保持原样，
+    由核对页的「明细合计与单据合计不符」提醒人工调整。
+    """
+
+    if discount is None or Decimal(discount) == 0 or not lines:
+        return None
+    cent = Decimal("0.01")
+    bases = []
+    for line in lines:
+        quantity = Decimal(line["quantity"]) if line["quantity"] else None
+        if not quantity:
+            return f"整单优惠 {discount} 元未能分摊到各行，请手动调整单价"
+        if line["amount"]:
+            bases.append(Decimal(line["amount"]))
+        elif line["unit_price"]:
+            bases.append((quantity * Decimal(line["unit_price"])).quantize(cent))
+        else:
+            return f"整单优惠 {discount} 元未能分摊到各行，请手动调整单价"
+    subtotal = sum(bases)
+    if total is not None and abs(subtotal - Decimal(total)) <= cent:
+        return None  # 各行已经是实付价，优惠不能再扣一次
+    if subtotal <= Decimal(discount):
+        return f"整单优惠 {discount} 元未能分摊到各行，请手动调整单价"
+    shares = [(Decimal(discount) * base / subtotal).quantize(cent) for base in bases]
+    largest = bases.index(max(bases))  # 四舍五入的零头记到金额最大的一行，避免小额行被扣成负数
+    shares[largest] += Decimal(discount) - sum(shares)
+    for line, base, share in zip(lines, bases, shares):
+        amount = base - share
+        line["amount"] = str(amount)
+        line["unit_price"] = str((amount / Decimal(line["quantity"])).quantize(Decimal("0.0001")))
+    return f"整单优惠 {discount} 元已按金额比例分摊到各行单价"
+
+
 def normalize(data: dict) -> dict:
     """返回清洗后的识别结果，字段与约定格式一致。"""
 
@@ -113,6 +149,13 @@ def normalize(data: dict) -> dict:
     business_date = parse_date(data.get("business_date"))
     if data.get("business_date") and business_date is None:
         uncertain.add("business_date")
+    lines = lines[:200]
+    total = parse_decimal(data.get("total_amount"), 2)
+    discount = parse_decimal(data.get("discount"), 2)
+    if data.get("discount") not in (None, "") and discount is None:
+        uncertain.add("discount")
+    note = _apply_discount(lines, discount, total)
+    remark = "；".join(part for part in (note, _text(data.get("remark"), 500)) if part)[:500] or None
     return {
         "supplier": {
             "name": _text(supplier.get("name"), 200), "contact": _text(supplier.get("contact"), 50),
@@ -121,8 +164,9 @@ def normalize(data: dict) -> dict:
         "document_no": _text(data.get("document_no"), 60),
         "business_date": business_date,
         "warehouse": _text(data.get("warehouse"), 100),
-        "lines": lines[:200],
-        "total_amount": parse_decimal(data.get("total_amount"), 2),
-        "remark": _text(data.get("remark"), 500),
+        "lines": lines,
+        "total_amount": total,
+        "discount": discount,
+        "remark": remark,
         "uncertain": sorted(uncertain),
     }
