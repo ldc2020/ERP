@@ -40,7 +40,7 @@
     "name": "系统管理",
     "type": 1,
     "icon": "SettingOutlined",
-    "order": 2,
+    "order": 90,
     "permission": "",
     "route_name": "System",
     "route_path": "/system",

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.core.security import get_password_hash, verify_password_and_upgrade
 from app.core.exceptions import CustomException
 from app.utils.tools import upload_image
+from app.modules.registry import hidden_menu_ids
 from app.schemas.system import (
     Auth,
     UserCreate,
@@ -71,18 +72,15 @@ class UserService:
         data.dept_name = dept.name
         data = data.model_dump()
 
+        hidden = await hidden_menu_ids(auth.session)
         if auth.user.is_superuser:
             menu_all = await MenuCRUD(auth).get_menu_list(search={'type': ('in', [1, 2]), 'available': True})
-            menus = [MenuSimpleOut.model_validate(menu).model_dump() for menu in menu_all]
         else:
-            menus = [
-                MenuSimpleOut.model_validate(menu).model_dump()
-                for role in auth.user.roles
-                for menu in role.menus
-                if menu.available
-             ]
+            menu_all = [menu for role in auth.user.roles for menu in role.menus if menu.available]
+        unique = {menu.id: menu for menu in menu_all if menu.id not in hidden}
+        menus = sorted(unique.values(), key=lambda menu: (menu.order, menu.id))
 
-        data["menus"] = menus
+        data["menus"] = [MenuSimpleOut.model_validate(menu).model_dump() for menu in menus]
         return data
 
     @classmethod

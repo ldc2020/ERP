@@ -8,7 +8,7 @@
         </a-button>
         <a-button type="link" class="logo-btn">
           <a-image src="/logo.png" :preview="false" :width="28" :height="28" />
-          <h1 style="margin-left: 10px;">fastapi-vue-admin</h1>
+          <h1 style="margin-left: 10px;">{{ displayName() }}</h1>
         </a-button>
       </div>
       <div style="flex: 1 0 0%"></div>
@@ -57,6 +57,8 @@ import store from '@/store'
 import * as icons from '@ant-design/icons-vue';
 import { h } from 'vue'
 import { listToTree } from '@/utils/util'
+import request from '@/utils/axios'
+import { displayName, setCompanyName } from '@/auth/branding'
 
 const router = useRouter();
 const route = useRoute();
@@ -111,6 +113,8 @@ watch(() => route.path, (newPath) => {
 })
 
 onMounted(() => {
+  request.get('/api/system/auth/config', { silent: true })
+    .then(response => setCompanyName(response.data.data.company_name)).catch(() => {})
   const menuTree = listToTree(store.state.user.routeList);
   let userMenus = menuGenerator(menuTree);
   menuState.menus = [

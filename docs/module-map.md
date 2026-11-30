@@ -3,6 +3,10 @@
 | 职责 | 前端入口及实现 | 后端入口及实现 |
 | --- | --- | --- |
 | 工作台、个人待办、任务分配 | `web/src/views/dashboard/workplace.vue` 组合 `web/src/modules/workplace/` 中的组件 | `backend/app/modules/workplace/` 中的 router、tasks、assignments 和 models |
+| 模块清单、启用校验与升级安装 | 路由生成器 `web/src/router/generateRouter.js` 解析 `modules/` 开头的组件路径 | `backend/app/modules/registry.py`、各模块 `manifest.py`、预置岗位 `presets.py` |
+| 基础资料：商品、计量单位、往来单位、仓库 | `web/src/modules/basedata/`（页面在 `pages/`，共用维护组件 `MasterDataPage.vue`） | `backend/app/modules/basedata/` |
+| 库存：结存、流水、期初库存 | `web/src/modules/inventory/` | `backend/app/modules/inventory/`，所有库存变动经 `service.apply_movements` |
+| 采购收货单 | `web/src/modules/purchase/`，工作台卡片 `PendingReceipts.vue` | `backend/app/modules/purchase/` |
 | 员工聊天、联系人、消息同步 | `web/src/modules/chat/` 中的 ChatPage、useChat 和 api | `backend/app/modules/chat/` 中的 router、service、schemas 和 models |
 | 登录、账号、角色、菜单及组织架构 | `web/src/views/system/`、`web/src/api/`；会话存储在 `web/src/auth/`，用户状态在 `web/src/store/` | `backend/app/{api,services,crud,schemas}/system/` 和 `backend/app/models/` |
 | 个人中心与公司资料 | `web/src/views/current/` | `backend/app/api/system/user.py`、`company.py` |
@@ -12,7 +16,7 @@
 ## 新功能放在哪里
 
 - 工作台卡片放在 `modules/workplace/`，聊天交互放在 `modules/chat/`。独立业务增长到需要自己的页面和接口时，在前后端各自的 `modules/<业务名>/` 建立对应模块。
-- 前端请求沿用 `web/src/utils/axios.js`，后端路由在 `backend/app/api/__init__.py` 注册。数据库表由初始化流程纳入建表清单。入口 `web/src/main.js` 和 `backend/main.py` 负责启动。
+- 前端请求沿用 `web/src/utils/axios.js`。后端模块在 `manifest.py` 中声明路由、数据表、菜单和迁移，登记到 `backend/app/modules/registry.py` 后由初始化流程建表和补齐菜单。按钮显示用 `web/src/auth/permissions.js`，接口仍由后端校验。入口 `web/src/main.js` 和 `backend/main.py` 负责启动。
 - 后端回归用例放在 `backend/tests/`；前端跨模块用例放在 `web/tests/`，聊天状态测试与实现相邻。部署入口在根目录的 Compose 文件与 `scripts/`，设计和部署说明在 `docs/`。
 
 ## 调整已有目录时

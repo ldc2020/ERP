@@ -15,7 +15,9 @@ const routes = [
 const rootRouter = {
   path: '/',
   name: 'Index',
-  redirect: '/chat',
+  // 有工作台权限的员工默认进入工作台，其余进入聊天
+  redirect: () => store.state.user.routeList.some(menu => menu.route_path === '/dashboard/workplace')
+    ? '/dashboard/workplace' : '/chat',
   component: BasicLayout,
   children: [
     {
@@ -62,7 +64,8 @@ router.beforeEach(to => {
       rootRouter.children = [ ...staticChildren, ...routerMap ];
       router.addRoute(rootRouter)
       store.commit('routesRegistered')
-      return to.fullPath
+      // 首页跳转取决于当前账号的菜单；菜单加载前已算出的跳转要重新计算
+      return to.redirectedFrom?.fullPath === '/' ? '/' : to.fullPath
     })
   }
 })

@@ -32,6 +32,7 @@ services:
       SECRET_KEY: ${ERP_SECRET_KEY:?Set ERP_SECRET_KEY to a unique signing key}
       DEBUG: "false"
       CAPTCHA_ENABLE: ${CAPTCHA_ENABLE:-false}
+      ERP_MODULES: ${ERP_MODULES-basedata,inventory,purchase}
       ALLOW_ORIGINS: '[]'
       ALLOW_CREDENTIALS: "false"
     volumes:

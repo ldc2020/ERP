@@ -13,6 +13,7 @@ from app.services.system import device_session
 from app.utils.response import SuccessResponse
 from app.schemas.system import JWTOut, RefreshTokenPayload, CaptchaOut
 from app.core.config import settings
+from app.models.company import CompanyProfile
 from redis.asyncio import Redis
 
 
@@ -20,8 +21,12 @@ router = APIRouter(route_class=OperationLogRoute)
 
 
 @router.get("/config", summary="查询登录配置")
-async def get_login_config() -> JSONResponse:
-    return SuccessResponse({"captcha_enabled": settings.CAPTCHA_ENABLE})
+async def get_login_config(session: AsyncSession = Depends(session_getter)) -> JSONResponse:
+    profile = await session.get(CompanyProfile, 1)
+    return SuccessResponse({
+        "captcha_enabled": settings.CAPTCHA_ENABLE,
+        "company_name": profile.name if profile else None,
+    })
 
 
 @router.post("/login", response_model=JWTOut, summary="登录", description="登录")

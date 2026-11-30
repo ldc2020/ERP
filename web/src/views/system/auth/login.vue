@@ -6,9 +6,9 @@
           <div class="logo">
             <a-image src="/logo.png" :preview="false" />
           </div>
-          <div class="title">FastAPI Vue Admin</div>
+          <div class="title">{{ displayName() }}</div>
         </div>
-        <div class="desc">FastAPI Vue Admin 是完全开源的权限管理系统</div>
+        <div class="desc">请使用管理员分配的账号登录</div>
 
         <div class="login-main" style="width: 330px; margin: 0 auto;">
           <a-tabs centered>
@@ -49,7 +49,9 @@
                   <a-form-item name="remember" no-style>
                     <a-checkbox v-model:checked="loginForm.remember" :disabled="separateLogin">记住此设备 180 天</a-checkbox>
                   </a-form-item>
-                  <a class="login-form-forgot">忘记密码 ?</a>
+                  <a-tooltip title="请联系本公司管理员在“用户管理”中重置密码">
+                    <a class="login-form-forgot">忘记密码？</a>
+                  </a-tooltip>
                 </a-form-item>
 
                 <a-alert v-if="configError" type="error" :message="configError" show-icon>
@@ -73,19 +75,7 @@
       </a-layout-content>
 
       <a-layout-footer :style="footerStyle">
-        <div class="footer-list">
-          <a-button type="link" href="https://gitee.com/senqi666/fastapi-vue-admin">Fastapi Vue Admin</a-button>
-          <a-button type="link" href="https://github.com/SenQi-666/fastapi-vue-admin">
-            <span>
-              <GithubOutlined />
-            </span>
-          </a-button>
-          <a-button type="link" href="https://gitee.com/senqi666/fastapi-vue-admin">Fastapi Vue Admin</a-button>
-        </div>
-        <div class="footer-copyright">
-          <icon-font type="icon-copyright" :style="{ fontSize: '16px' }" />
-          Powered by senqi
-        </div>
+        <div class="footer-copyright">© {{ new Date().getFullYear() }} {{ displayName() }}</div>
       </a-layout-footer>
     </div>
   </a-layout>
@@ -95,7 +85,8 @@
 import type { CSSProperties } from "vue";
 import { ref, reactive, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { UserOutlined, LockOutlined, GithubOutlined } from '@ant-design/icons-vue';
+import { UserOutlined, LockOutlined } from '@ant-design/icons-vue';
+import { displayName, setCompanyName } from '@/auth/branding';
 import { login, getCaptcha, getLoginConfig } from "@/api/auth"
 import type { loginFormType, captchaStateType } from './types';
 import { save_token } from "@/utils/util"
@@ -172,6 +163,7 @@ const loadLoginConfig = async () => {
   try {
     const response = await getLoginConfig();
     captchaState.enable = response.data.data.captcha_enabled;
+    setCompanyName(response.data.data.company_name);
     captchaState.key = "";
     captchaState.img_base = "";
     loginForm.captcha = "";

@@ -10,8 +10,9 @@ from app.core.security import get_password_hash
 from app.models import system
 from app.models.base import Model
 from app.models.company import CompanyProfile
-from app.modules.chat.models import ChatConversation, ChatMessage
-from app.modules.workplace.models import Assignment, PersonalTask
+from app.models.module import SystemModule, SystemModuleMenu, SystemPresetRole
+from app.modules.presets import install_preset_roles
+from app.modules.registry import enabled_modules, install_modules
 
 
 class InitializeData:
@@ -33,32 +34,39 @@ class InitializeData:
         if not settings.SQL_DB_ENABLE:
             return
 
+        modules = enabled_modules()  # 先校验模块依赖，配置错误时不改动数据库
         engine = create_engine(settings.SQL_DB_URL.unicode_string().replace("+asyncpg", "", 1))
+        notes = []
         try:
             with engine.begin() as connection:
                 connection.execute(text("SELECT pg_advisory_xact_lock(39571202)"))
                 Model.metadata.create_all(
                     connection,
                     tables=[model.__table__ for model in self.SEED_MODELS] + [
-                        CompanyProfile.__table__, ChatConversation.__table__, ChatMessage.__table__,
-                        PersonalTask.__table__, Assignment.__table__,
+                        CompanyProfile.__table__, SystemModule.__table__,
+                        SystemModuleMenu.__table__, SystemPresetRole.__table__,
                     ],
                 )
 
                 with Session(bind=connection) as session:
-                    if session.scalar(select(system.UserModel.id).limit(1)) is not None:
-                        print("数据库已初始化。")
-                        return
+                    if session.scalar(select(system.UserModel.id).limit(1)) is None:
+                        for model in self.SEED_MODELS:
+                            records = self._seed_records(model)
+                            session.add_all(model(**record) for record in records)
+                            session.flush()
+                            self._restart_sequence(session, model)
+                        notes.append("写入初始账号、菜单与角色")
+                    else:
+                        notes.append("已有账号，保留现有账号、菜单与授权")
 
-                    for model in self.SEED_MODELS:
-                        records = self._seed_records(model)
-                        session.add_all(model(**record) for record in records)
-                        session.flush()
-                        self._restart_sequence(session, model)
+                    notes += install_modules(session, modules)
+                    notes += install_preset_roles(session, {module.key for module in modules})
         finally:
             engine.dispose()
 
-        print("数据初始化完成。")
+        for note in notes:
+            print(note)
+        print("数据初始化完成。启用模块：" + "、".join(module.name for module in modules))
 
     def _seed_records(self, model) -> list[dict]:
         if model is system.UserModel:

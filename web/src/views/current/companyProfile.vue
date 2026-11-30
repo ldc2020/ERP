@@ -32,6 +32,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import request from '@/utils/axios'
+import { setCompanyName } from '@/auth/branding'
 
 const profile = reactive({ name: '', address: '', phone: '' })
 const canEdit = ref(false)
@@ -65,6 +66,7 @@ async function saveProfile() {
   try {
     const { data } = await request.post('/api/system/company/profile/update', { ...profile })
     setProfile(data.data)
+    setCompanyName(data.data.name)
     message.success(data.message)
   } catch {
     // The request interceptor displays errors.

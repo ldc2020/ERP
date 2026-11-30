@@ -50,3 +50,20 @@ test('role actions and overlapping grants do not become additional page routes',
   user.mutations.routesRegistered(user.state)
   assert.equal(user.state.hasGetRoute, true)
 })
+
+test('the home redirect is recalculated after the signed-in account menus load', async () => {
+  let guard
+  const store = {
+    state: { user: { hasGetRoute: false, routeList: [] } },
+    dispatch: async () => { store.state.user.routeList = [{ route_path: '/dashboard/workplace' }] },
+    commit: () => { store.state.user.hasGetRoute = true },
+  }
+  const source = fs.readFileSync(new URL('../src/router/index.js', import.meta.url), 'utf8')
+    .replace(/^import .*\r?\n/gm, '').replace('export default router', '')
+  new Function('createRouter', 'createWebHistory', 'BasicLayout', 'Login', 'storage', 'store', 'generator', 'listToTree', source)(
+    () => ({ beforeEach: hook => { guard = hook }, addRoute: () => {} }),
+    () => ({}), {}, {}, { get: () => 'signed-in' }, store, routes => routes, routes => routes,
+  )
+  // 退出后换账号登录时，'/' 在菜单加载前已被重定向到聊天
+  assert.equal(await guard({ name: 'EmployeeChat', fullPath: '/chat', redirectedFrom: { fullPath: '/' } }), '/')
+})

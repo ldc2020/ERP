@@ -31,11 +31,15 @@ class Settings(BaseSettings):
     # 接口路由前缀
     API_PREFIX: str = "/api"
 
+    # 本实例启用的可选业务模块，逗号分隔，例如 "basedata,inventory,purchase"。
+    # 未设置时启用全部标准模块；设为空字符串时只保留核心功能。依赖缺失时启动失败。
+    ERP_MODULES: Optional[str] = None
+
     # ================================================= #
     # ******************* API文档配置 ****************** #
     # ================================================= #
     # 文档标题
-    TITLE: str = "Fastapi Vue Admin Application"
+    TITLE: str = "ERP 接口"
     # 版本号
     VERSION: str = "0.1.0"
     # 文档描述, 支持 Markdown 语法
