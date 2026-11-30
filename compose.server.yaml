@@ -1,0 +1,45 @@
+# 腾讯云服务器部署覆盖层，由 scripts/deploy-server.sh 叠加在 compose.yaml 之上使用。
+# 镜像与依赖走腾讯云内网镜像（只在腾讯云服务器内可访问）；其他云厂商按需替换下面的构建参数。
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    <<: *runtime
+  redis:
+    <<: *runtime
+  backend:
+    <<: *runtime
+    build:
+      context: ./backend
+      args:
+        PYTHON_IMAGE: mirror.ccs.tencentyun.com/library/python:3.12-slim
+        PIP_INDEX_URL: http://mirrors.tencentyun.com/pypi/simple
+        PIP_TRUSTED_HOST: mirrors.tencentyun.com
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/system/auth/config', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+  web:
+    <<: *runtime
+    build:
+      context: ./web
+      args:
+        NODE_IMAGE: mirror.ccs.tencentyun.com/library/node:22-alpine
+        NGINX_IMAGE: mirror.ccs.tencentyun.com/library/nginx:alpine
+        NPM_REGISTRY: https://mirrors.tencentyun.com/npm
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6

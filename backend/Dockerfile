@@ -1,8 +1,16 @@
-FROM python:3.12-slim
+# 基础镜像与 PyPI 源可按部署环境替换，见 compose.server.yaml；不传参数时使用官方源。
+ARG PYTHON_IMAGE=python:3.12-slim
+FROM ${PYTHON_IMAGE}
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# 构建参数只在构建时生效，不进入运行环境。
+ARG PIP_INDEX_URL
+ARG PIP_TRUSTED_HOST
+RUN pip install --no-cache-dir \
+    ${PIP_INDEX_URL:+--index-url "$PIP_INDEX_URL"} \
+    ${PIP_TRUSTED_HOST:+--trusted-host "$PIP_TRUSTED_HOST"} \
+    -r requirements.txt
 RUN useradd --create-home erp
 COPY --chown=erp:erp . .
 USER erp

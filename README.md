@@ -81,6 +81,33 @@ fi
 Compose 项目名决定独立网络与数据卷，避免在不同部署间复用项目名。
 升级前先备份各实例的 PostgreSQL 数据。数据库初始化用于新实例。
 
+## 腾讯云服务器部署与升级
+
+在本机仓库根目录执行一条命令，即可把源码上传到服务器并完成部署或升级。
+服务器需为 Ubuntu，登录账号可免密 `sudo`；建议先在 `~/.ssh/config` 中为服务器配置密钥登录的别名，例如 `erp-server`。
+
+```sh
+scripts/deploy-tencent.sh erp-server   # macOS / Linux：上传当前提交（HEAD），未提交的改动不包含在内
+scripts/deploy-tencent.ps1             # Windows PowerShell：上传工作区中的文件
+```
+
+macOS / Linux 脚本的参数依次为 SSH 目标、网页端口（默认 `80`）、Compose 项目名（默认 `tencent-erp`）和公网地址；
+PowerShell 脚本对应 `-SshUser`、`-ServerAddress`、`-WebPort`、`-ProjectName`。
+源码解压到服务器的 `~/erp-releases/<发布名>`，再由 `scripts/deploy-server.sh` 完成：
+
+1. 首次部署时在 `~/.config/erp/<项目名>/.env` 生成数据库密码和签名密钥，之后每次升级沿用；
+2. 构建镜像（旧版本在构建期间继续服务）；
+3. 用 `pg_dump` 备份数据库到 `~/.config/erp/<项目名>/backups/`；
+4. 执行 `python main.py init` 安装或升级模块；首次部署生成的管理员初始密码保存在同一配置目录的 `admin-password`；
+5. 重启后端与前端并等待健康检查，访问首页和接口自检，记录当前发布目录到 `current-release`。
+
+`compose.server.yaml` 叠加重启策略、日志轮转与健康检查，并让构建走腾讯云内网镜像
+（基础镜像、PyPI、npm），这些地址只在腾讯云服务器内可访问。部署到其他云厂商时替换其中的构建参数；
+本机直接用 `compose.yaml` 构建时仍使用官方源。
+
+回退时用上一个发布目录重新执行 `bash ~/erp-releases/<上一个发布名>/scripts/deploy-server.sh <项目名> <端口>`。
+新版本已执行的数据库升级（新表、新菜单）不会自动撤销；跨越模块安装的回退应先从部署前的备份恢复数据库。
+
 ## 业务模块与升级
 
 标准业务模块按部署配置中的 `ERP_MODULES` 启用，默认 `basedata,inventory,purchase`：
