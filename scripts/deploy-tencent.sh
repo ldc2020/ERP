@@ -48,10 +48,20 @@ scp "${ssh_opts[@]}" "$archive" "$ssh_target:$release.tar.gz"
 remote="umask 077 && mkdir -p 'erp-releases/$release' && tar -xzf '$release.tar.gz' -C 'erp-releases/$release' && rm -- '$release.tar.gz' && bash 'erp-releases/$release/scripts/deploy-server.sh' '$project' '$port' '$public_host' '$protocol'"
 ssh "${ssh_opts[@]}" "$ssh_target" "$remote"
 
-if [[ "$protocol" != http ]] && curl -fsS -m 15 -o /dev/null "https://$public_host/api/system/auth/config"; then
-  echo "公网访问正常：https://$public_host"
-elif curl -fsS -m 15 -o /dev/null "http://$public_host:$port/api/system/auth/config"; then
+# 分别检查 http 与 https，只把 200 当作正常（跳转等其他状态都算访问不到）
+status_of() { curl -sS -m 15 -o /dev/null -w '%{http_code}' "$1/api/system/auth/config" 2>/dev/null || true; }
+code="$(status_of "http://$public_host:$port")"
+if [[ "$code" == 200 ]]; then
   echo "公网访问正常：http://$public_host:$port"
 else
-  echo "服务器自检已通过，但本机访问不到公网地址。请在云服务器防火墙或安全组中放行 TCP $port（启用 HTTPS 时还有 443）后重试。" >&2
+  echo "服务器自检已通过，但本机访问不到 http://$public_host:$port（状态 ${code:-无响应}）。请在安全组中放行 TCP $port 后重试。" >&2
+fi
+if [[ "$protocol" != http ]]; then
+  code="$(status_of "https://$public_host")"
+  if [[ "$code" == 200 ]]; then
+    echo "HTTPS 访问正常：https://$public_host"
+  elif [[ "$protocol" == https ]]; then
+    echo "本机访问不到 https://$public_host（状态 ${code:-无响应}）。请在安全组中放行入站 TCP 443；" >&2
+    echo "本机开着代理时结果可能不准，可以用手机流量打开该网址确认。" >&2
+  fi
 fi

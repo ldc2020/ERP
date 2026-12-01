@@ -20,7 +20,7 @@ const isDismissed = state => dismissed.value[state] || tipDismissed(state)
 const TIPS = {
   enable: { text: '开启新消息通知，锁屏时也能收到同事的消息', action: true },
   install: { text: '在 Safari 点「分享 → 添加到主屏幕」，从主屏幕打开后可以开启新消息通知' },
-  insecure: { text: '当前网址未启用 HTTPS，手机暂时收不到新消息通知，请联系管理员' },
+  insecure: { text: '当前是 http:// 网址，收不到新消息通知。请用 https:// 开头的网址打开并重新添加到主屏幕；打不开时请联系管理员' },
 }
 
 // 按设备状态提示：能开就请员工点开启；iPhone 还没添加到主屏幕或站点不是 HTTPS 时说明原因

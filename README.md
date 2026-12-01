@@ -118,17 +118,19 @@ scripts/deploy-tencent.ps1 -Protocol https    # Windows
 ```
 
 服务器上会多一个 Caddy 容器（`compose.https.yaml`，配置在 `deploy/Caddyfile`）占用 80 和 443 端口：
-它向 Let's Encrypt 申请证书并自动续期，把 `http://` 的访问跳转到 `https://`，再转给原来的网页容器；
-网页容器改为只在服务器本机的 8180 端口开放。证书和账号保存在数据卷 `caddy-data`，升级时保留。
+它向 Let's Encrypt 申请证书并自动续期，再把请求转给原来的网页容器；网页容器改为只在服务器本机的 8180 端口开放。
+证书和账号保存在数据卷 `caddy-data`，升级时保留。`http://` 照常可用、不强制跳转到 `https://`：
+安全组没放行 443 或证书过期时只影响 `https://`，原来的网址和旧版原生客户端不受影响。
 
-- **先在腾讯云安全组放行入站 TCP 80 和 443。** 申请证书时 Let's Encrypt 会从外网访问这两个端口。
+- **先在腾讯云安全组放行入站 TCP 80 和 443。** 申请证书时 Let's Encrypt 会从外网访问这两个端口；
+  只放行 80 时证书也可能申请成功，但外网打不开 `https://`，部署脚本会提示「could not connect to port 443」。
 - **用 IP 地址时**证书有效期约 6 天（Let's Encrypt 对 IP 证书的要求），Caddy 会提前自动续期；
   服务器需要能访问 `acme-v02.api.letsencrypt.org`。连续几天续期失败会导致证书过期、网站打不开，
   在服务器上用 `sudo docker logs --tail 100 tencent-erp-edge-1` 查看证书日志（容器名前缀为 Compose 项目名）。用已备案的域名作为公网地址时证书有效期为 90 天。
 - 首次切换时脚本会等证书申请成功并经 443 端口自检；没申请到证书或中途出错时，自动恢复成原来的 HTTP 方式，
   网站不受影响。Let's Encrypt 对同一地址每小时最多验证失败 5 次，排查好原因后再重试。
-- 切换后网址变为 `https://<公网地址>`。之前从 `http://` 添加到主屏幕的「ERP 工作台」需要删除后用新网址重新添加，
-  否则主屏幕 App 无法开启通知。iPhone 原生客户端的 `ios/Config/Info.plist` 已指向 https，旧版本需要重新安装。
+- 要开启新消息通知，员工需用 `https://<公网地址>` 打开：之前从 `http://` 添加到主屏幕的「ERP 工作台」
+  删除后用新网址重新添加。iPhone 原生客户端的 `ios/Config/Info.plist` 已指向 https，新打包的版本需要 443 已放行。
 - 关闭 HTTPS：最后一个参数传 `http`，恢复由网页容器直接占用网页端口。
 
 ## 业务模块与升级

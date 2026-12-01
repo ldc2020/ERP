@@ -239,13 +239,18 @@ PY
     echo 'Certificate check failed. Make sure the cloud security group allows inbound TCP 80 and 443.' >&2
     exit 1
   fi
+  # 证书可能经 80 端口验证通过，但外网仍连不上 443（安全组没放行）；此时 http:// 照常可用
+  if "${dc[@]}" logs edge 2>&1 | grep -q 'Timeout during connect'; then
+    echo 'Warning: Let'"'"'s Encrypt could not connect to port 443 from the internet.' >&2
+    echo 'Allow inbound TCP 443 in the cloud security group; until then only http:// is reachable.' >&2
+  fi
 fi
 switching=""
 rm -f "$state_dir/.env.before-switch"
 "${dc[@]}" ps
 if [[ -n "$https_host" ]]; then
-  printf '\nServer checks passed. Public URL (cloud firewall must allow TCP 80 and 443):\n'
-  printf 'https://%s\n' "$https_host"
+  printf '\nServer checks passed. Public URLs (cloud firewall must allow TCP 80 and 443):\n'
+  printf 'https://%s\nhttp://%s\n' "$https_host" "$https_host"
 else
   printf '\nServer checks passed. Public URL (cloud firewall still needs to allow TCP %s):\n' "$port"
   printf 'http://%s:%s\n' "$public_host" "$port"

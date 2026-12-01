@@ -51,20 +51,23 @@ Write-Host 'Deploy: SSH may request the password again; sudo may also request it
 & ssh -tt -p $SshPort -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=20 $destination $remoteCommand
 if ($LASTEXITCODE -ne 0) { throw 'Remote deployment did not finish. Keep the error output for diagnosis.' }
 
-$bases = @("http://${ServerAddress}:$WebPort")
-if ($Protocol -ne 'http') { $bases = @("https://$ServerAddress") + $bases }
-$reached = $false
-foreach ($base in $bases) {
+function Test-ErpApi([string]$Base) {
     try {
-        $result = Invoke-RestMethod -Uri "$base/api/system/auth/config" -TimeoutSec 15
-        if ($result.code -ne 200 -or $result.data.captcha_enabled -isnot [bool]) { throw 'Unexpected API response.' }
-        Write-Host "Public API reachable. ERP: $base"
-        $reached = $true
-        break
+        $result = Invoke-RestMethod -Uri "$Base/api/system/auth/config" -TimeoutSec 15 -MaximumRedirection 0
+        return ($result.code -eq 200 -and $result.data.captcha_enabled -is [bool])
     } catch {
-        continue
+        return $false
     }
 }
-if (-not $reached) {
-    Write-Warning "Server-side checks passed, but external access could not be verified. Allow inbound TCP $WebPort (and 443 for HTTPS) in the Tencent Cloud firewall/security group, then retry the URL."
+if (Test-ErpApi "http://${ServerAddress}:$WebPort") {
+    Write-Host "Public API reachable. ERP: http://${ServerAddress}:$WebPort"
+} else {
+    Write-Warning "Server-side checks passed, but http://${ServerAddress}:$WebPort could not be verified. Allow inbound TCP $WebPort in the Tencent Cloud security group, then retry."
+}
+if ($Protocol -ne 'http') {
+    if (Test-ErpApi "https://$ServerAddress") {
+        Write-Host "HTTPS reachable. ERP: https://$ServerAddress"
+    } elseif ($Protocol -eq 'https') {
+        Write-Warning "https://$ServerAddress is not reachable from this computer. Allow inbound TCP 443 in the Tencent Cloud security group. A local proxy can also block this check; confirm on a phone using mobile data."
+    }
 }
