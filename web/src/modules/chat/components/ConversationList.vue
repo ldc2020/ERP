@@ -10,12 +10,21 @@
           <a-menu @click="({ key }) => emit(key)">
             <a-menu-item key="new-direct"><UserOutlined /> 发起单聊</a-menu-item>
             <a-menu-item key="new-group"><TeamOutlined /> 创建群聊</a-menu-item>
+            <template v-if="pushState.support === 'ok'">
+              <a-menu-divider />
+              <template v-if="pushState.subscribed">
+                <a-menu-item key="push-test"><BellOutlined /> 发送测试通知</a-menu-item>
+                <a-menu-item key="push-disable"><BellOutlined /> 关闭新消息通知</a-menu-item>
+              </template>
+              <a-menu-item v-else key="push-enable"><BellOutlined /> 开启新消息通知</a-menu-item>
+            </template>
             <a-menu-divider />
             <a-menu-item key="second-login"><LoginOutlined /> 以其他账号登录（新标签页）</a-menu-item>
           </a-menu>
         </template>
       </a-dropdown>
     </header>
+    <PushPrompt />
 
     <div class="conv-scroll">
       <template v-if="loading && !conversations.length">
@@ -61,8 +70,12 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { LoginOutlined, MessageOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons-vue'
+import {
+  BellOutlined, LoginOutlined, MessageOutlined, PlusOutlined, SearchOutlined, TeamOutlined, UserOutlined,
+} from '@ant-design/icons-vue'
 import ChatAvatar from './ChatAvatar.vue'
+import PushPrompt from './PushPrompt.vue'
+import { pushState } from '../push.js'
 import { listTime, previewText } from '../format.js'
 
 const props = defineProps({
@@ -71,7 +84,7 @@ const props = defineProps({
   currentUserId: { type: Number, default: null },
   loading: Boolean,
 })
-const emit = defineEmits(['select', 'new-direct', 'new-group', 'second-login'])
+const emit = defineEmits(['select', 'new-direct', 'new-group', 'second-login', 'push-enable', 'push-test', 'push-disable'])
 const keyword = ref('')
 const filtered = computed(() => {
   const text = keyword.value.trim().toLowerCase()

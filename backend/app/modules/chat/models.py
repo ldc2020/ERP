@@ -121,3 +121,22 @@ class ChatBotCall(Model):
     reply_message_id = Column(BIGINT, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     finished_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ChatPushSubscription(Model):
+    """手机主屏幕 App 或浏览器的 Web Push 订阅。同一设备换账号登录时改绑到新账号。"""
+
+    __tablename__ = "chat_push_subscription"
+
+    id = Column(BIGINT, primary_key=True, autoincrement=True)
+    user_id = Column(BIGINT, ForeignKey("system_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    endpoint = Column(String(1000), nullable=False, unique=True)
+    p256dh = Column(String(200), nullable=False)
+    auth = Column(String(100), nullable=False)
+    # VAPID 声明里的联系地址，取订阅时的站点地址
+    subject = Column(String(255), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    failures = Column(Integer, nullable=False, server_default=text("0"))
+    last_error = Column(String(200), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

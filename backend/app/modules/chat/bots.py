@@ -23,6 +23,7 @@ from app.core.exceptions import CustomException
 from app.core.outbound import OutboundError, post, validate_public_url
 from app.models.system import UserModel
 from app.modules.chat.models import ChatBot, ChatBotCall, ChatConversation, ChatMember, ChatMessage
+from app.modules.chat.push import scheduler as push_scheduler
 from app.modules.chat.service import ChatService, _display, _error, _now, _users, serialize_messages
 from app.modules.common import has_permission
 from app.schemas.system import Auth
@@ -345,6 +346,7 @@ async def inbound(
         if reply_to is None:
             raise _error("reply_to 指向的消息不在本群")
     message = await post_bot_message(session, bot, kind, content, mentions, reply_to, payload.msg_id)
+    push_scheduler.notify(bot.conversation_id, message.id)
     return SuccessResponse({"message_id": message.id})
 
 
@@ -438,6 +440,8 @@ async def _dispatch_one(call_id: int) -> None:
             current.status = "failed" if error else "success"
             current.http_status, current.latency_ms, current.error = status, latency, error
             current.reply_message_id, current.finished_at = reply_id, _now()
+    if reply_id is not None:
+        push_scheduler.notify(bot.conversation_id, reply_id)
 
 
 async def dispatch_calls(call_ids: list[int]) -> None:

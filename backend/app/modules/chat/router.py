@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Path, Query
 
 from app.core.dependencies import get_current_user
 from app.modules.chat.bots import bot_router, dispatch_calls
+from app.modules.chat.push import push_router, scheduler as push_scheduler
 from app.modules.chat.schemas import (
     ContactInput, GroupCreate, GroupUpdate, MembersInput, MessageInput, ReadInput, TransferInput,
 )
@@ -12,6 +13,7 @@ from app.utils.response import SuccessResponse
 
 router = APIRouter(tags=["员工聊天"])
 router.include_router(bot_router)
+router.include_router(push_router)
 
 
 def _dispatch(background: BackgroundTasks, call_ids: list[int]) -> None:
@@ -71,6 +73,7 @@ async def send_chat_message(
 ):
     message, calls = await ChatService.send_message(auth.session, auth.user.id, conversation_id, data)
     _dispatch(background, calls)
+    push_scheduler.notify(conversation_id, message["id"])
     return SuccessResponse(message)
 
 

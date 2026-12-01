@@ -64,4 +64,16 @@ export const chatApi = {
   botCalls(botId) {
     return request({ url: `${base}/bots/${botId}/calls` }).then(data)
   },
+  pushConfig() {
+    return request({ url: `${base}/push/config`, silent: true }).then(data)
+  },
+  pushSubscribe(subscription) {
+    return request({ url: `${base}/push/subscriptions`, method: 'post', data: subscription, silent: true }).then(data)
+  },
+  pushUnsubscribe(endpoint) {
+    return request({ url: `${base}/push/unsubscribe`, method: 'post', data: { endpoint }, silent: true }).then(data)
+  },
+  pushTest(endpoint) {
+    return request({ url: `${base}/push/test`, method: 'post', data: { endpoint }, silent: true }).then(data)
+  },
 }

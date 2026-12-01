@@ -6,12 +6,16 @@
       :current-user-id="currentUser.id" :loading="loadingContacts"
       @select="openConversation" @new-direct="openPicker('direct')" @new-group="openPicker('group')"
       @second-login="openSecondLogin"
+      @push-enable="onPushEnable" @push-test="onPushTest" @push-disable="onPushDisable"
     />
 
     <main class="chat-pane" aria-label="聊天窗口">
       <template v-if="selected">
         <header class="pane-head">
-          <a-button v-if="mobile" type="text" class="back" aria-label="返回会话列表" @click="paneOpen = false"><LeftOutlined /></a-button>
+          <a-button
+            v-if="mobile" type="text" class="back" @click="paneOpen = false"
+            :aria-label="otherUnread ? `返回会话列表，其他会话 ${otherUnread} 条未读` : '返回会话列表'"
+          ><LeftOutlined /><span v-if="otherUnread" class="back-count">{{ otherUnread > 99 ? '99+' : otherUnread }}</span></a-button>
           <div class="pane-title">
             <span class="title-text">{{ selected.name }}</span>
             <span v-if="selected.kind === 'group'" class="title-count">（{{ selected.member_count }}）</span>
@@ -73,7 +77,8 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { message } from 'ant-design-vue'
 import {
   LeftOutlined, MessageOutlined, NotificationOutlined, SettingOutlined, TeamOutlined, UserOutlined,
   UsergroupAddOutlined,
@@ -83,6 +88,7 @@ import { createUuid } from '@/utils/uuid'
 import { chatApi } from './api.js'
 import { useChat } from './useChat.js'
 import { setChatUnread } from './unread.js'
+import { closeNotifications, disablePush, enablePush, sendTestPush } from './push.js'
 import ConversationList from './components/ConversationList.vue'
 import MessageList from './components/MessageList.vue'
 import Composer from './components/Composer.vue'
@@ -90,6 +96,7 @@ import PeoplePicker from './components/PeoplePicker.vue'
 import GroupDrawer from './components/GroupDrawer.vue'
 
 const router = useRouter()
+const route = useRoute()
 const currentUser = computed(() => store.state.user.basicInfo)
 const mobileQuery = window.matchMedia('(max-width: 760px)')
 const mobile = ref(mobileQuery.matches)
@@ -117,7 +124,20 @@ function maybeMarkRead() {
   if (!selected.value || !visible.value || !atBottom.value) return
   if (mobile.value && !paneOpen.value) return
   markRead()
+  closeNotifications(selectedId.value)
 }
+// 手机会话页的返回箭头旁显示其他会话的未读数
+const otherUnread = computed(() => Math.max(0, unreadTotal.value - (selected.value?.unread_count || 0)))
+
+// 点通知打开 /chat?c=会话ID：进入对应会话
+async function openFromLink() {
+  const id = Number(route.query.c)
+  if (!id) return
+  router.replace({ query: { ...route.query, c: undefined } })
+  if (!conversations.value.some(item => item.id === id)) await poll()
+  if (conversations.value.some(item => item.id === id)) await openConversation(id)
+}
+watch(() => route.query.c, value => { if (value && ready.value) openFromLink() })
 watch(() => [messages.value.length, selectedId.value], maybeMarkRead)
 watch(unreadTotal, total => setChatUnread(total), { immediate: true })
 
@@ -217,6 +237,33 @@ function onLeft(id) {
   poll()
 }
 
+// ---------------------------------------------------------------- 新消息通知
+const errorText = (error, fallback) => error?.response?.data?.message || error?.message || fallback
+
+// 开启必须直接由点击触发：iPhone 只在用户点按时弹出通知授权
+async function onPushEnable() {
+  try {
+    await enablePush()
+    message.success('已开启，新消息会通知到这台设备')
+  } catch (error) {
+    message.error(errorText(error, '开启失败，请重试'))
+  }
+}
+
+async function onPushTest() {
+  try {
+    await sendTestPush()
+    message.success('测试通知已发出，几秒内会收到')
+  } catch (error) {
+    message.error(errorText(error, '发送失败，请稍后再试'))
+  }
+}
+
+async function onPushDisable() {
+  await disablePush()
+  message.success('已关闭这台设备的新消息通知')
+}
+
 const drawerOpen = ref(false)
 const secondLoginUrl = router.resolve('/login?separate=1').href
 function openSecondLogin() {
@@ -225,12 +272,16 @@ function openSecondLogin() {
 
 // ---------------------------------------------------------------- 生命周期
 let unmounted = false
+const ready = ref(false)
 onMounted(async () => {
   document.addEventListener('visibilitychange', onVisibility)
   mobileQuery.addEventListener?.('change', onMediaChange)
   await initialize()
   if (unmounted) return
   if (selectedId.value) paneOpen.value = !mobile.value
+  await openFromLink()
+  if (unmounted) return
+  ready.value = true
   start()
 })
 onBeforeUnmount(() => {
@@ -274,6 +325,10 @@ onBeforeUnmount(() => {
   .chat-shell.show-pane .chat-side { display: none; }
   .chat-shell.show-pane .chat-pane { display: flex; }
   .pane-head { padding: 6px 8px; }
-  .back { margin-right: -4px; }
+  .back { display: inline-flex; align-items: center; gap: 2px; margin-right: -4px; padding-inline: 6px; }
+  .back-count {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #ff4d4f; color: #fff;
+    font-size: 11px; line-height: 18px; text-align: center;
+  }
 }
 </style>

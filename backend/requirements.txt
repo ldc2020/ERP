@@ -4,8 +4,10 @@ anyio==4.16.0
 async-timeout==4.0.3
 asyncpg==0.29.0
 bcrypt==4.0.1
+cffi==2.0.0
 click==8.1.7
 colorama==0.4.6; sys_platform == "win32"
+cryptography==46.0.3
 dnspython==2.9.2
 email-validator==2.1.0.post1
 exceptiongroup==1.2.0
@@ -24,6 +26,7 @@ psycopg2-binary==2.9.9
 pydantic-settings==2.16.3
 pydantic==2.14.3
 pydantic_core==2.50.4
+pycparser==2.23
 Pygments==2.21.0
 PyJWT==2.15.1
 python-dotenv==1.2.4

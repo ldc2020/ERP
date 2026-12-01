@@ -13,6 +13,14 @@
       </div>
       <div style="flex: 1 0 0%"></div>
       <div class="right-header">
+        <a-button
+          v-if="route.path !== '/chat'" type="text" class="mobile-chat" @click="router.push('/chat')"
+          :aria-label="chatUnread.total ? `员工聊天，${chatUnread.total} 条未读` : '员工聊天'"
+        >
+          <a-badge :count="chatUnread.total" :overflow-count="99" :offset="[4, -2]">
+            <icons.MessageOutlined class="mobile-chat-icon" />
+          </a-badge>
+        </a-button>
         <a-dropdown>
           <a class="ant-dropdown-link" @click.prevent>
             <a-avatar :src="store.state.user.basicInfo.avatar" :size="30" ></a-avatar>
@@ -62,7 +70,8 @@ import { displayName, setCompanyName } from '@/auth/branding'
 import { navItems, openKeysFor } from './navMenu.js'
 import ChatNavLabel from '@/modules/chat/ChatNavLabel.vue'
 import { chatApi } from '@/modules/chat/api.js'
-import { setChatUnread } from '@/modules/chat/unread.js'
+import { chatUnread, setChatUnread } from '@/modules/chat/unread.js'
+import { disablePush, syncPush } from '@/modules/chat/push.js'
 
 const router = useRouter();
 const route = useRoute();
@@ -81,6 +90,9 @@ const dropDownClick: MenuProps["onClick"] = async ({ key }) => {
   } else if (key == 3) {
     router.push('/company-profile')
   } else {
+    // 退出后这台设备不再收到该账号的新消息通知
+    await Promise.race([disablePush({ optOut: false }), new Promise(resolve => setTimeout(resolve, 2000))]).catch(() => {})
+    setChatUnread(0)
     const marker = storage.get('Refresh-Token')
     if (marker?.startsWith('device.')) await logoutDevice(marker)
     storage.endSession();
@@ -115,22 +127,39 @@ onMounted(() => {
   menuState.openKeys = openKeysFor(menuState.menus, route.path) || []
   refreshUnread()
   unreadTimer = setInterval(refreshUnread, 15000)
+  document.addEventListener('visibilitychange', refreshUnread)
+  navigator.serviceWorker?.addEventListener('message', onWorkerMessage)
+  syncPush()
 })
 
-// 聊天页自己按会话列表更新未读数，其他页面每 15 秒查询一次总数。
+// 聊天页自己按会话列表更新未读数，其他页面每 15 秒和回到前台时查询一次总数。
 let unreadTimer
 function refreshUnread() {
   if (route.path === '/chat' || document.visibilityState === 'hidden') return
   chatApi.unread().then(result => setChatUnread(result.total)).catch(() => {})
 }
-onBeforeUnmount(() => clearInterval(unreadTimer))
+
+// 点新消息通知时，已打开的 App 跳到对应会话
+function onWorkerMessage(event: MessageEvent) {
+  if (event.data?.type !== 'open-url') return
+  const url = new URL(event.data.url, window.location.origin)
+  if (url.origin === window.location.origin) router.push(url.pathname + url.search)
+}
+
+onBeforeUnmount(() => {
+  clearInterval(unreadTimer)
+  document.removeEventListener('visibilitychange', refreshUnread)
+  navigator.serviceWorker?.removeEventListener('message', onWorkerMessage)
+})
 </script>
 
 <style lang="scss" scoped>
 .page-content { padding: 0 24px; min-width: 0; }
-.mobile-menu { display: none; }
+.mobile-menu, .mobile-chat { display: none; }
 @media (max-width: 760px) {
   .mobile-menu { display: inline-flex; align-items: center; }
+  .mobile-chat { display: inline-flex; align-items: center; flex-shrink: 0; margin-right: 6px; padding-inline: 8px; }
+  .mobile-chat-icon { font-size: 20px; color: rgba(0, 0, 0, 0.65); }
   #erp-nav { display: none; }
   #erp-nav.mobile-open { display: block; position: absolute; z-index: 10; max-height: 65dvh; overflow-y: auto; box-shadow: 0 6px 16px #0002; }
   .page-content { padding: 0 12px env(safe-area-inset-bottom); }

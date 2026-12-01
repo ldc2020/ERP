@@ -1,0 +1,20 @@
+# HTTPS 入口：为 ERP_HTTPS_HOST（公网 IP 或域名）向 Let's Encrypt 申请证书并自动续期，
+# 80 端口的访问跳转到 HTTPS，请求转给 web 容器。由 compose.https.yaml 挂载使用。
+{
+	# 用 IP 地址访问时浏览器不发送 SNI，按这个名字选择证书
+	default_sni {$ERP_HTTPS_HOST}
+	servers {
+		# 只开放 TCP 443，不启用 HTTP/3
+		protocols h1 h2
+	}
+}
+
+{$ERP_HTTPS_HOST} {
+	tls {
+		issuer acme {
+			# IP 证书只能用约 6 天有效期的 shortlived；域名用默认的 classic（90 天）
+			profile {$ERP_ACME_PROFILE:classic}
+		}
+	}
+	reverse_proxy web:80
+}

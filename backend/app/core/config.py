@@ -138,6 +138,9 @@ class Settings(BaseSettings):
     # 群机器人外呼默认禁止访问内网地址；需要调用同一内网的服务时设为 true
     CHAT_BOT_ALLOW_PRIVATE_NETWORK: bool = False
     CHAT_BOT_TIMEOUT: float = 10
+    # 新消息入库后等待几秒再推送到手机：期间在任一设备上读过的会话不再推送
+    CHAT_PUSH_DELAY: float = 4
+    CHAT_PUSH_TIMEOUT: float = 10
     # 智能进货的视觉模型（OpenAI 兼容的 /chat/completions 接口）
     AI_VISION_BASE_URL: str = "https://api.deepseek.com"
     AI_VISION_API_KEY: Optional[str] = Field(default=None, repr=False)

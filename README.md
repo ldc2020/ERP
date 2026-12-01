@@ -91,8 +91,8 @@ scripts/deploy-tencent.sh erp-server   # macOS / Linux：上传当前提交（HE
 scripts/deploy-tencent.ps1             # Windows PowerShell：上传工作区中的文件
 ```
 
-macOS / Linux 脚本的参数依次为 SSH 目标、网页端口（默认 `80`）、Compose 项目名（默认 `tencent-erp`）和公网地址；
-PowerShell 脚本对应 `-SshUser`、`-ServerAddress`、`-WebPort`、`-ProjectName`。
+macOS / Linux 脚本的参数依次为 SSH 目标、网页端口（默认 `80`）、Compose 项目名（默认 `tencent-erp`）、公网地址，
+最后可加 `https` 或 `http` 开关 HTTPS（见下文）；PowerShell 脚本对应 `-SshUser`、`-ServerAddress`、`-WebPort`、`-ProjectName`、`-Protocol`。
 源码解压到服务器的 `~/erp-releases/<发布名>`，再由 `scripts/deploy-server.sh` 完成：
 
 1. 首次部署时在 `~/.config/erp/<项目名>/.env` 生成数据库密码和签名密钥，之后每次升级沿用；
@@ -107,6 +107,29 @@ PowerShell 脚本对应 `-SshUser`、`-ServerAddress`、`-WebPort`、`-ProjectNa
 
 回退时用上一个发布目录重新执行 `bash ~/erp-releases/<上一个发布名>/scripts/deploy-server.sh <项目名> <端口>`。
 新版本已执行的数据库升级（新表、新菜单）不会自动撤销；跨越模块安装的回退应先从部署前的备份恢复数据库。
+
+### 启用 HTTPS
+
+iPhone 的新消息通知和主屏幕图标角标要求 HTTPS。部署时最后一个参数传 `https`，之后的部署自动沿用：
+
+```sh
+scripts/deploy-tencent.sh erp-server 80 tencent-erp 106.52.18.229 https
+scripts/deploy-tencent.ps1 -Protocol https    # Windows
+```
+
+服务器上会多一个 Caddy 容器（`compose.https.yaml`，配置在 `deploy/Caddyfile`）占用 80 和 443 端口：
+它向 Let's Encrypt 申请证书并自动续期，把 `http://` 的访问跳转到 `https://`，再转给原来的网页容器；
+网页容器改为只在服务器本机的 8180 端口开放。证书和账号保存在数据卷 `caddy-data`，升级时保留。
+
+- **先在腾讯云安全组放行入站 TCP 80 和 443。** 申请证书时 Let's Encrypt 会从外网访问这两个端口。
+- **用 IP 地址时**证书有效期约 6 天（Let's Encrypt 对 IP 证书的要求），Caddy 会提前自动续期；
+  服务器需要能访问 `acme-v02.api.letsencrypt.org`。连续几天续期失败会导致证书过期、网站打不开，
+  在服务器上用 `sudo docker logs --tail 100 tencent-erp-edge-1` 查看证书日志（容器名前缀为 Compose 项目名）。用已备案的域名作为公网地址时证书有效期为 90 天。
+- 首次切换时脚本会等证书申请成功并经 443 端口自检；没申请到证书或中途出错时，自动恢复成原来的 HTTP 方式，
+  网站不受影响。Let's Encrypt 对同一地址每小时最多验证失败 5 次，排查好原因后再重试。
+- 切换后网址变为 `https://<公网地址>`。之前从 `http://` 添加到主屏幕的「ERP 工作台」需要删除后用新网址重新添加，
+  否则主屏幕 App 无法开启通知。iPhone 原生客户端的 `ios/Config/Info.plist` 已指向 https，旧版本需要重新安装。
+- 关闭 HTTPS：最后一个参数传 `http`，恢复由网页容器直接占用网页端口。
 
 ## 业务模块与升级
 
@@ -179,9 +202,33 @@ erp up -d
   新成员只看到入群之后的消息，被移出或退出的成员看不到群消息；解散后的群只能查看历史。
 - **@ 与未读**：群里输入 @ 选择成员或机器人，群主还可以 @所有人；被 @ 的会话显示「[有人@我]」，
   消息高亮。左侧导航「员工聊天」和浏览器标签标题显示未读总数。
-- **同步**：聊天页可见时每 2 秒同步，切到后台改为 10 秒；其他页面每 15 秒查询一次未读数。
-- **手机**：窄屏下先显示会话列表，点进会话后顶部有返回箭头，群设置以全屏抽屉打开。
+- **同步**：聊天页可见时每 2 秒同步，切到后台改为 10 秒；其他页面每 15 秒和回到前台时查询一次未读数。
+- **手机**：窄屏下先显示会话列表，点进会话后顶部有返回箭头，箭头旁的红色数字是其他会话的未读数；
+  群设置以全屏抽屉打开。其他页面的顶栏有聊天图标，右上角红色数字为未读总数。
 - 「＋」菜单里的「以其他账号登录（新标签页）」用于独立的临时账号，仅在该标签页内保存登录状态。
+
+### 新消息通知（手机锁屏与 App 图标角标）
+
+iPhone 主屏幕版（iOS 16.4 及以上）可以像微信一样在锁屏弹出新消息，主屏幕图标右上角显示未读总数。
+从主屏幕打开「ERP 工作台」，进入「员工聊天」，点会话列表上方的「开启」并允许通知；
+也可以在「＋」菜单里开启、关闭或「发送测试通知」。图标数字需要在「设置 → 通知 → ERP 工作台」中打开「标记」。
+电脑上的 Safari、Edge、Chrome 等浏览器同样可以开启。
+
+- **前提：站点必须是 HTTPS**，且证书受手机信任，启用方法见「腾讯云服务器部署与升级 → 启用 HTTPS」。用 `http://` 访问时，
+  浏览器不提供通知功能，iPhone 上会提示「当前网址未启用 HTTPS」。在 Safari 标签页里打开时，会提示先添加到主屏幕。
+- **什么时候推**：消息入库后等 4 秒（`CHAT_PUSH_DELAY`），只推给仍未读的成员；正开着这个会话的人在这段时间内已读，就不再推送。
+  同一会话等待期内的多条消息合并成一条通知，显示最后一条，前面加「[n条]」；被 @ 时加「[有人@我]」。
+  群里的系统提示（改群名、进出群）计入未读，但不单独弹通知。停用的账号、已退群的成员不推送。
+- **通知内容**：单聊标题是对方名字，群聊标题是群名、正文带发送人，正文最多 120 字。锁屏会显示消息内容。
+  点通知直接打开对应会话；在 App 里读完会话后，通知中心里这个会话的通知自动清除。
+- **设备**：每个账号最多保留最近 10 台设备。退出登录时取消本设备的通知；同一台手机换账号登录后通知跟随新账号。
+  失效的设备在推送服务返回「已过期」时删除，连续失败 10 次也会删除。
+- **推送服务**：通知经浏览器厂商的推送服务送达（iPhone 和 Safari 用苹果的 `web.push.apple.com`），
+  服务器需能访问外网 HTTPS。内容端到端加密，推送服务看不到正文。电脑版 Chrome 使用谷歌推送服务，中国大陆的服务器可能无法送达。
+- **密钥**：推送签名密钥由 `ERP_SECRET_KEY` 派生，无需额外配置。更换 `ERP_SECRET_KEY` 后，已开启的设备下次打开 App 时自动重新订阅。
+
+升级已有实例时运行 `python main.py init` 创建设备订阅表 `chat_push_subscription`。后端推送代码在
+`backend/app/modules/chat/push.py`，前端在 `web/src/modules/chat/push.js` 与 `web/public/sw.js`（Service Worker 只处理通知，不缓存页面）。
 
 ### 群机器人
 

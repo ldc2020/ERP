@@ -2,8 +2,10 @@ from app.modules.manifest import MenuDef, Migration, ModuleManifest
 
 
 def _tables():
-    from app.modules.chat.models import ChatBot, ChatBotCall, ChatConversation, ChatMember, ChatMessage
-    return ChatConversation, ChatMember, ChatBot, ChatMessage, ChatBotCall
+    from app.modules.chat.models import (
+        ChatBot, ChatBotCall, ChatConversation, ChatMember, ChatMessage, ChatPushSubscription,
+    )
+    return ChatConversation, ChatMember, ChatBot, ChatMessage, ChatBotCall, ChatPushSubscription
 
 
 def _upgrade_to_groups(session):

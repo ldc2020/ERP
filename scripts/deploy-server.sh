@@ -6,6 +6,11 @@ umask 077
 project="${1:-tencent-erp}"
 port="${2:-80}"
 public_host="${3:-106.52.18.229}"
+# https 启用、http 关闭 HTTPS；不传时沿用上次的设置
+https_arg="${4:-}"
+# 启用 HTTPS 后 web 容器只在本机这个端口开放，对外由 Caddy 占用 80/443
+local_port=8180
+[[ "$https_arg" =~ ^(https|http)?$ ]] || { echo 'The fourth argument must be https or http.' >&2; exit 1; }
 [[ "$project" =~ ^[a-z][a-z0-9-]{0,39}$ ]] || { echo 'Invalid project name.' >&2; exit 1; }
 [[ "$port" =~ ^[0-9]{1,5}$ ]] && ((10#$port >= 1 && 10#$port <= 65535)) || exit 1
 port=$((10#$port))
@@ -60,16 +65,20 @@ fi
 "${root[@]}" docker compose version
 "${root[@]}" docker info >/dev/null
 
-if [[ -z "$("${root[@]}" docker ps -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=web')" ]]; then
-  "${root[@]}" python3 - "$port" <<'PY'
+running() {
+  "${root[@]}" docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$1"
+}
+require_free_ports() {
+  "${root[@]}" python3 - "$@" <<'PY'
 import socket, sys
-with socket.socket() as listener:
-    try:
-        listener.bind(('0.0.0.0', int(sys.argv[1])))
-    except OSError as error:
-        raise SystemExit(f'Web port is unavailable; choose a different -WebPort: {error}')
+for port in sys.argv[1:]:
+    with socket.socket() as listener:
+        try:
+            listener.bind(('0.0.0.0', int(port)))
+        except OSError as error:
+            raise SystemExit(f'Port {port} is unavailable; stop the program using it or choose a different -WebPort: {error}')
 PY
-fi
+}
 
 if [[ ! -f "$state_dir/.env" ]]; then
   if "${root[@]}" docker volume inspect "${project}_postgres-data" >/dev/null 2>&1; then
@@ -86,17 +95,84 @@ with open(path, 'x', encoding='utf-8') as output:
     output.write(f'ERP_SECRET_KEY={secrets.token_hex(32)}\nCAPTCHA_ENABLE=false\n')
 PY
 fi
-# Read only the known port setting; never execute an environment file as shell code.
-saved_port="$(sed -n 's/^ERP_PORT=//p' "$state_dir/.env")"
-[[ "$saved_port" == "$port" ]] || {
-  echo "Existing deployment uses port $saved_port. Pass that port or edit $state_dir/.env explicitly." >&2
+# Read only the known settings; never execute an environment file as shell code.
+env_value() { sed -n "s/^$1=//p" "$state_dir/.env" | tail -n 1; }
+saved_port="$(env_value ERP_PORT)"
+saved_https="$(env_value ERP_HTTPS_HOST)"
+current_port="$saved_port"
+[[ -z "$saved_https" ]] || current_port=80
+[[ "$current_port" == "$port" ]] || {
+  echo "Existing deployment uses port $current_port. Pass that port or edit $state_dir/.env explicitly." >&2
   exit 1
 }
+case "$https_arg" in
+  https) https_host="$public_host" ;;
+  http) https_host="" ;;
+  *) https_host="$saved_https" ;;
+esac
+if [[ -n "$https_host" ]] && (( port != 80 )); then
+  echo 'HTTPS needs public ports 80 and 443; deploy with web port 80.' >&2
+  exit 1
+fi
 
-dc=("${root[@]}" docker compose -p "$project" --env-file "$state_dir/.env"
-  -f "$source_dir/compose.yaml" -f "$source_dir/compose.server.yaml")
+# 首次部署或切换 HTTPS 前检查端口：Caddy 需要 80/443，web 改为只在本机端口开放
+if [[ -n "$https_host" && -z "$(running edge)" ]]; then
+  ports=(443)
+  [[ -n "$(running web)" ]] || ports+=(80)
+  [[ "$(env_value ERP_PORT)" == "$local_port" ]] || ports+=("$local_port")
+  require_free_ports "${ports[@]}"
+elif [[ -z "$https_host" && -z "$(running web)" && -z "$(running edge)" ]]; then
+  require_free_ports "$port"
+fi
+
+# 切换 HTTPS 时改写部署配置中的端口与证书地址。切换途中任何一步失败（含证书没申请到），
+# 都恢复切换前的配置并按原方式启动网站，避免网站打不开。
+switching=""
+restore_previous() {
+  [[ -n "$switching" && -f "$state_dir/.env.before-switch" ]] || return 0
+  echo 'Switch did not finish; restoring the previous web settings so the site stays reachable.' >&2
+  "${root[@]}" docker rm -f $(running edge) >/dev/null 2>&1 || true
+  cp -p "$state_dir/.env.before-switch" "$state_dir/.env"
+  local files=(-f "$source_dir/compose.yaml" -f "$source_dir/compose.server.yaml") services=(web)
+  [[ -z "$saved_https" ]] || { files+=(-f "$source_dir/compose.https.yaml"); services+=(edge); }
+  "${root[@]}" docker compose -p "$project" --env-file "$state_dir/.env" "${files[@]}" \
+    up -d --wait --wait-timeout 180 "${services[@]}" || true
+  rm -f "$state_dir/.env.before-switch"
+}
+trap 'status=$?; (( status == 0 )) || restore_previous' EXIT
+if [[ "$https_host" != "$saved_https" ]]; then
+  switching=1
+  cp -p "$state_dir/.env" "$state_dir/.env.before-switch"
+  acme_profile=classic
+  [[ ! "$https_host" =~ ^[0-9.]+$ ]] || acme_profile=shortlived
+  python3 - "$state_dir/.env" "$https_host" "$acme_profile" "$port" "$local_port" <<'PY'
+import os, sys
+path, host, profile, port, local_port = sys.argv[1:]
+wanted = {
+    'ERP_HTTPS_HOST': host, 'ERP_ACME_PROFILE': profile if host else '',
+    'ERP_BIND_ADDRESS': '127.0.0.1' if host else '0.0.0.0', 'ERP_PORT': local_port if host else port,
+}
+with open(path, encoding='utf-8') as source:
+    lines = [line for line in source.read().splitlines() if line.split('=', 1)[0] not in wanted]
+lines += [f'{key}={value}' for key, value in wanted.items() if value]
+temporary = path + '.tmp'
+with open(temporary, 'w', encoding='utf-8') as output:
+    os.chmod(temporary, 0o600)
+    output.write('\n'.join(lines) + '\n')
+os.replace(temporary, path)
+PY
+fi
+
+compose_files=(-f "$source_dir/compose.yaml" -f "$source_dir/compose.server.yaml")
+[[ -z "$https_host" ]] || compose_files+=(-f "$source_dir/compose.https.yaml")
+dc=("${root[@]}" docker compose -p "$project" --env-file "$state_dir/.env" "${compose_files[@]}")
 "${dc[@]}" config --quiet
 "${dc[@]}" build
+if [[ -n "$https_host" ]]; then
+  # 在占用端口之前先确认 Caddy 镜像可用、配置有效
+  "${dc[@]}" pull edge
+  "${dc[@]}" run --rm --no-deps -T edge caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+fi
 "${dc[@]}" up -d --wait --wait-timeout 180 db redis
 
 # Always take a database backup before initialization, including retry runs.
@@ -122,15 +198,58 @@ PY
 else
   "${dc[@]}" run --rm -T backend python main.py init
 fi
-"${dc[@]}" up -d --wait --wait-timeout 180
+if [[ -z "$https_host" && -n "$(running edge)" ]]; then
+  # 关闭 HTTPS：先移除占用 80/443 端口的入口，web 再改回对外端口
+  "${root[@]}" docker rm -f $(running edge) >/dev/null
+fi
+"${dc[@]}" up -d --wait --wait-timeout 180 db redis backend web
 
 # Verify the actual proxied frontend and API; authenticate on the first deployment.
-python3 "$source_dir/scripts/verify-deployment.py" "http://127.0.0.1:$port" "$state_dir"
+python3 "$source_dir/scripts/verify-deployment.py" "http://127.0.0.1:$(env_value ERP_PORT)" "$state_dir"
 touch "$state_dir/initialized"
 printf '%s\n' "$source_dir" >"$state_dir/current-release"
+
+if [[ -n "$https_host" ]]; then
+  "${dc[@]}" up -d --wait --wait-timeout 120 edge
+  # 经本机 443 端口访问，并按公网地址校验证书；首次申请证书通常需要几十秒
+  if ! python3 - "$https_host" <<'PY'
+import socket, ssl, sys, time
+host = sys.argv[1]
+context = ssl.create_default_context()
+deadline, last = time.time() + 240, 'no response'
+while time.time() < deadline:
+    try:
+        with socket.create_connection(('127.0.0.1', 443), timeout=10) as raw:
+            with context.wrap_socket(raw, server_hostname=host) as tls:
+                tls.sendall(f'GET /api/system/auth/config HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n'.encode())
+                data = b''
+                while chunk := tls.recv(65536):
+                    data += chunk
+        if data.startswith(b'HTTP/1.1 200'):
+            print('HTTPS certificate and proxied API checks passed.')
+            raise SystemExit(0)
+        last = data.split(b'\r\n', 1)[0].decode(errors='replace')
+    except (OSError, ssl.SSLError) as error:
+        last = str(error)
+    time.sleep(5)
+raise SystemExit(f'HTTPS check failed: {last}')
+PY
+  then
+    "${dc[@]}" logs --tail 80 edge >&2 || true
+    echo 'Certificate check failed. Make sure the cloud security group allows inbound TCP 80 and 443.' >&2
+    exit 1
+  fi
+fi
+switching=""
+rm -f "$state_dir/.env.before-switch"
 "${dc[@]}" ps
-printf '\nServer checks passed. Public URL (cloud firewall still needs to allow TCP %s):\n' "$port"
-printf 'http://%s:%s\n' "$public_host" "$port"
+if [[ -n "$https_host" ]]; then
+  printf '\nServer checks passed. Public URL (cloud firewall must allow TCP 80 and 443):\n'
+  printf 'https://%s\n' "$https_host"
+else
+  printf '\nServer checks passed. Public URL (cloud firewall still needs to allow TCP %s):\n' "$port"
+  printf 'http://%s:%s\n' "$public_host" "$port"
+fi
 printf 'Account: admin (existing passwords are preserved on updates).\n'
 printf 'Read the initial password on this server with: cat %q\n' "$state_dir/admin-password"
 printf 'Release: %s\nConfiguration: %s\nDatabase backup: %s\n' "$source_dir" "$state_dir" "$backup"

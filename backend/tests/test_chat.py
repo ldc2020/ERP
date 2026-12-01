@@ -85,9 +85,10 @@ class ChatHarness(IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.engine.dispose()
 
-    async def request(self, method, path, user="alice", body=None):
+    async def request(self, method, path, user="alice", body=None, headers=None):
         path, _, query = path.partition("?")
-        headers = [(b"content-type", b"application/json")]
+        extra = [(name.lower().encode(), value.encode()) for name, value in (headers or {}).items()]
+        headers = [(b"content-type", b"application/json"), *extra]
         if user:
             token = create_jwt_token(JWTPayload(
                 sub=user, is_refresh=False, exp=datetime.now(timezone.utc) + timedelta(hours=1),

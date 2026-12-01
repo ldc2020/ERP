@@ -43,10 +43,13 @@ async def lifespan(app: FastAPI) -> None:
     except Exception as error:
         logger.warning(f"跳过清理未完成的识别：{error}")
 
+    from app.modules.chat.push import scheduler as chat_push
+    chat_push.start()
     try:
         yield
     finally:
         try:
+            await chat_push.stop()
             await redis_connect(app, status=False)
         finally:
             await close_database()

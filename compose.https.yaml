@@ -1,0 +1,35 @@
+# 启用 HTTPS 时由 scripts/deploy-server.sh 叠加在 compose.yaml 与 compose.server.yaml 之上。
+# Caddy 占用 80/443 端口，为 ERP_HTTPS_HOST 申请并自动续期证书，再转发给 web；web 只在本机端口开放。
+# 镜像走腾讯云内网镜像，部署到其他云厂商时替换 image。
+services:
+  edge:
+    image: mirror.ccs.tencentyun.com/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ERP_HTTPS_HOST: ${ERP_HTTPS_HOST:?Set ERP_HTTPS_HOST to the public IP address or domain}
+      ERP_ACME_PROFILE: ${ERP_ACME_PROFILE:-classic}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # 证书与 ACME 账号，升级和重建容器时保留
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  caddy-data:
+  caddy-config:

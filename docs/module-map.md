@@ -9,8 +9,8 @@
 | 采购收货单 | `web/src/modules/purchase/`，工作台卡片 `PendingReceipts.vue` | `backend/app/modules/purchase/`，建单与确认在 `service.py`，供智能进货复用 |
 | 智能进货：照片识别、资料匹配、核对生成收货单 | `web/src/modules/intake/`（核对页 `components/ReviewPanel.vue`，必填规则 `validation.js`） | `backend/app/modules/intake/`：`vision.py` 调用模型，`schema.py` 解析结果，`matching.py` 对照资料，`validation.py` 必填规则，`service.py` 生成单据 |
 | 进销存板块的导航归组 | `web/src/layouts/navMenu.js` 把目录下的目录显示为分组标题 | 「进销存」目录由 `basedata` 清单声明，其他模块用 `parent="basedata:section"` 挂在下面；`app/modules/menus.py` 负责升级时归组 |
-| 员工聊天：单聊、群聊、未读、@、群机器人 | `web/src/modules/chat/`：ChatPage 组合 `components/` 中的会话列表、消息流、输入区、群设置和机器人面板，`useChat.js` 负责同步，`unread.js` 提供导航角标 | `backend/app/modules/chat/`：`service.py` 会话与消息，`bots.py` 机器人推送与外呼，`migrations.py` 从第一版升级 |
-| 服务器主动发出的请求（机器人外呼、识别服务） | — | `backend/app/core/outbound.py`，外呼地址的内网与元数据地址防护 |
+| 员工聊天：单聊、群聊、未读、@、群机器人、新消息通知 | `web/src/modules/chat/`：ChatPage 组合 `components/` 中的会话列表、消息流、输入区、群设置和机器人面板，`useChat.js` 负责同步，`unread.js` 提供导航、顶栏与 App 图标角标，`push.js` 管理本设备的通知订阅；Service Worker 在 `web/public/sw.js` | `backend/app/modules/chat/`：`service.py` 会话与消息，`bots.py` 机器人推送与外呼，`push.py` 新消息的 Web Push 推送，`migrations.py` 从第一版升级 |
+| 服务器主动发出的请求（机器人外呼、识别服务、新消息推送） | — | `backend/app/core/outbound.py`，外呼地址的内网与元数据地址防护 |
 | 登录、账号、角色、菜单及组织架构 | `web/src/views/system/`、`web/src/api/`；会话存储在 `web/src/auth/`，用户状态在 `web/src/store/` | `backend/app/{api,services,crud,schemas}/system/` 和 `backend/app/models/` |
 | 个人中心与公司资料 | `web/src/views/current/` | `backend/app/api/system/user.py`、`company.py` |
 | 页面框架和导航 | `web/src/layouts/`、`web/src/router/`、`web/src/components/` | 数据库菜单配置来自 `backend/app/scripts/initialize/data/` |
