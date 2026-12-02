@@ -10,7 +10,7 @@ services:
       - "443:443"
     environment:
       ERP_HTTPS_HOST: ${ERP_HTTPS_HOST:?Set ERP_HTTPS_HOST to the public IP address or domain}
-      ERP_ACME_PROFILE: ${ERP_ACME_PROFILE:-classic}
+      ERP_HTTPS_KIND: ${ERP_HTTPS_KIND:-ip}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       # 证书与 ACME 账号，升级和重建容器时保留

@@ -143,13 +143,15 @@ trap 'status=$?; (( status == 0 )) || restore_previous' EXIT
 if [[ "$https_host" != "$saved_https" ]]; then
   switching=1
   cp -p "$state_dir/.env" "$state_dir/.env.before-switch"
-  acme_profile=classic
-  [[ ! "$https_host" =~ ^[0-9.]+$ ]] || acme_profile=shortlived
-  python3 - "$state_dir/.env" "$https_host" "$acme_profile" "$port" "$local_port" <<'PY'
+  # IP 与域名的证书申请方式不同，见 deploy/Caddyfile
+  https_kind=domain
+  [[ ! "$https_host" =~ ^[0-9.]+$ ]] || https_kind=ip
+  python3 - "$state_dir/.env" "$https_host" "$https_kind" "$port" "$local_port" <<'PY'
 import os, sys
-path, host, profile, port, local_port = sys.argv[1:]
+path, host, kind, port, local_port = sys.argv[1:]
+# 值为空的键会从配置中删除（ERP_ACME_PROFILE 是旧版本留下的设置）
 wanted = {
-    'ERP_HTTPS_HOST': host, 'ERP_ACME_PROFILE': profile if host else '',
+    'ERP_HTTPS_HOST': host, 'ERP_HTTPS_KIND': kind if host else '', 'ERP_ACME_PROFILE': '',
     'ERP_BIND_ADDRESS': '127.0.0.1' if host else '0.0.0.0', 'ERP_PORT': local_port if host else port,
 }
 with open(path, encoding='utf-8') as source:
@@ -236,7 +238,8 @@ raise SystemExit(f'HTTPS check failed: {last}')
 PY
   then
     "${dc[@]}" logs --tail 80 edge >&2 || true
-    echo 'Certificate check failed. Make sure the cloud security group allows inbound TCP 80 and 443.' >&2
+    echo 'Certificate check failed. Make sure the cloud security group allows inbound TCP 80 and 443' >&2
+    echo 'and that the domain (if any) resolves to this server.' >&2
     exit 1
   fi
   # 证书可能经 80 端口验证通过，但外网仍连不上 443（安全组没放行）；此时 http:// 照常可用

@@ -21,7 +21,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ERPStartURL</key>
-	<string>https://106.52.18.229/</string>
+	<string>https://www.wtfisgoingon.icu/</string>
 	<key>NSCameraUsageDescription</key>
 	<string>智能进货需要使用相机拍摄送货单。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

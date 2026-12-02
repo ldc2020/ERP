@@ -110,11 +110,12 @@ macOS / Linux 脚本的参数依次为 SSH 目标、网页端口（默认 `80`�
 
 ### 启用 HTTPS
 
-iPhone 的新消息通知和主屏幕图标角标要求 HTTPS。部署时最后一个参数传 `https`，之后的部署自动沿用：
+iPhone 的新消息通知和主屏幕图标角标要求 HTTPS。部署时第四个参数传公网地址（域名或服务器 IP）、
+最后一个参数传 `https`，之后的部署自动沿用；换地址时再传一次：
 
 ```sh
-scripts/deploy-tencent.sh erp-server 80 tencent-erp 106.52.18.229 https
-scripts/deploy-tencent.ps1 -Protocol https    # Windows
+scripts/deploy-tencent.sh erp-server 80 tencent-erp www.wtfisgoingon.icu https
+scripts/deploy-tencent.ps1 -ServerAddress www.wtfisgoingon.icu -Protocol https    # Windows
 ```
 
 服务器上会多一个 Caddy 容器（`compose.https.yaml`，配置在 `deploy/Caddyfile`）占用 80 和 443 端口：
@@ -123,14 +124,18 @@ scripts/deploy-tencent.ps1 -Protocol https    # Windows
 安全组没放行 443 或证书过期时只影响 `https://`，原来的网址和旧版原生客户端不受影响。
 
 - **先在腾讯云安全组放行入站 TCP 80 和 443。** 申请证书时 Let's Encrypt 会从外网访问这两个端口；
-  只放行 80 时证书也可能申请成功，但外网打不开 `https://`，部署脚本会提示「could not connect to port 443」。
-- **用 IP 地址时**证书有效期约 6 天（Let's Encrypt 对 IP 证书的要求），Caddy 会提前自动续期；
-  服务器需要能访问 `acme-v02.api.letsencrypt.org`。连续几天续期失败会导致证书过期、网站打不开，
-  在服务器上用 `sudo docker logs --tail 100 tencent-erp-edge-1` 查看证书日志（容器名前缀为 Compose 项目名）。用已备案的域名作为公网地址时证书有效期为 90 天。
+  用 IP 时只放行 80 证书也可能申请成功，但外网打不开 `https://`，部署脚本会提示「could not connect to port 443」。
+- **用域名时**先把域名解析到服务器 IP。证书有效期 90 天，只经 443 端口验证。
+  服务器在中国大陆时域名需要 ICP 备案：未备案的域名在 80 端口会被腾讯云跳转到拦截页（`http://` 打不开），
+  443 端口目前可以访问，但腾讯云随时可能拦截。被拦截时改回用 IP 部署（第四个参数传服务器 IP、最后传 `https`），
+  员工再用 `https://<服务器 IP>` 重新添加到主屏幕。
+- **用 IP 地址时**证书有效期约 6 天（Let's Encrypt 对 IP 证书的要求），Caddy 会提前自动续期。
+- 服务器需要能访问 `acme-v02.api.letsencrypt.org`。连续续期失败会导致证书过期、`https://` 打不开，
+  在服务器上用 `sudo docker logs --tail 100 tencent-erp-edge-1` 查看证书日志（容器名前缀为 Compose 项目名）。
 - 首次切换时脚本会等证书申请成功并经 443 端口自检；没申请到证书或中途出错时，自动恢复成原来的 HTTP 方式，
   网站不受影响。Let's Encrypt 对同一地址每小时最多验证失败 5 次，排查好原因后再重试。
-- 要开启新消息通知，员工需用 `https://<公网地址>` 打开：之前从 `http://` 添加到主屏幕的「ERP 工作台」
-  删除后用新网址重新添加。iPhone 原生客户端的 `ios/Config/Info.plist` 已指向 https，新打包的版本需要 443 已放行。
+- 要开启新消息通知，员工需用 `https://<公网地址>` 打开：之前从其他网址添加到主屏幕的「ERP 工作台」
+  删除后用新网址重新添加。iPhone 原生客户端的起始网址在 `ios/Config/Info.plist` 的 `ERPStartURL`，换地址后需重新打包。
 - 关闭 HTTPS：最后一个参数传 `http`，恢复由网页容器直接占用网页端口。
 
 ## 业务模块与升级

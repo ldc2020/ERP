@@ -62,7 +62,7 @@ function Test-ErpApi([string]$Base) {
 if (Test-ErpApi "http://${ServerAddress}:$WebPort") {
     Write-Host "Public API reachable. ERP: http://${ServerAddress}:$WebPort"
 } else {
-    Write-Warning "Server-side checks passed, but http://${ServerAddress}:$WebPort could not be verified. Allow inbound TCP $WebPort in the Tencent Cloud security group, then retry."
+    Write-Warning "Server-side checks passed, but http://${ServerAddress}:$WebPort could not be verified. Allow inbound TCP $WebPort in the Tencent Cloud security group, then retry. For a domain without ICP filing, Tencent Cloud redirects http:// to a block page; https:// is not affected."
 }
 if ($Protocol -ne 'http') {
     if (Test-ErpApi "https://$ServerAddress") {

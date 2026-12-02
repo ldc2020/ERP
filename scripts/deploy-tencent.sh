@@ -5,7 +5,8 @@
 # 用法：scripts/deploy-tencent.sh [SSH目标] [网页端口] [项目名] [公网地址] [https|http]
 # 例如：scripts/deploy-tencent.sh erp-server
 #       （erp-server 为 ~/.ssh/config 中配置了密钥登录的主机别名）
-#       scripts/deploy-tencent.sh erp-server 80 tencent-erp 106.52.18.229 https   # 启用 HTTPS，之后的部署沿用
+#       scripts/deploy-tencent.sh erp-server 80 tencent-erp www.wtfisgoingon.icu https   # 用域名启用 HTTPS，之后的部署沿用
+#       （公网地址也可以是服务器 IP；换地址时再传一次 https）
 #       最后一个参数传 http 关闭 HTTPS；不传时沿用服务器上次的设置
 set -Eeuo pipefail
 
@@ -49,15 +50,17 @@ remote="umask 077 && mkdir -p 'erp-releases/$release' && tar -xzf '$release.tar.
 ssh "${ssh_opts[@]}" "$ssh_target" "$remote"
 
 # 分别检查 http 与 https，只把 200 当作正常（跳转等其他状态都算访问不到）
-status_of() { curl -sS -m 15 -o /dev/null -w '%{http_code}' "$1/api/system/auth/config" 2>/dev/null || true; }
-code="$(status_of "http://$public_host:$port")"
+status_of() { curl -sS -m 15 -o /dev/null -w '%{http_code} %{redirect_url}' "$1/api/system/auth/config" 2>/dev/null || true; }
+read -r code location <<<"$(status_of "http://$public_host:$port")"
 if [[ "$code" == 200 ]]; then
   echo "公网访问正常：http://$public_host:$port"
+elif [[ "$location" == *webblock* ]]; then
+  echo "http://$public_host 被腾讯云按未备案域名拦截（跳转到拦截页），只影响 http://；完成 ICP 备案后解除。" >&2
 else
   echo "服务器自检已通过，但本机访问不到 http://$public_host:$port（状态 ${code:-无响应}）。请在安全组中放行 TCP $port 后重试。" >&2
 fi
 if [[ "$protocol" != http ]]; then
-  code="$(status_of "https://$public_host")"
+  read -r code location <<<"$(status_of "https://$public_host")"
   if [[ "$code" == 200 ]]; then
     echo "HTTPS 访问正常：https://$public_host"
   elif [[ "$protocol" == https ]]; then
