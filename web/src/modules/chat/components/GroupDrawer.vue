@@ -118,7 +118,9 @@ async function loadMembers() {
     loadingMembers.value = false
   }
 }
-watch(() => [props.open, props.conversation?.id], ([open]) => {
+// 分开比较 open 和群 id：轮询每次都会换一个新的会话对象，合成一个数组比较会被当成"变了"，
+// 把正在编辑的群名/公告收起来，还会反复重拉成员。
+watch([() => props.open, () => props.conversation?.id], ([open]) => {
   if (!open) return
   editingName.value = false
   editingNotice.value = false
